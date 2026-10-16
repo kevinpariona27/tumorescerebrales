@@ -1,0 +1,50 @@
+{
+  "observed_at_utc": "2026-10-11T00:05:03Z",
+  "python_executable": ".venv/Scripts/python.exe",
+  "python_version": "3.13.16",
+  "platform": "Windows x64",
+  "packages": {
+    "torch": "2.10.0+cu128",
+    "torchvision": "0.25.0+cu128",
+    "timm": "1.0.30",
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "Pillow": "12.3.0",
+    "matplotlib": "3.11.2",
+    "scikit-learn": "1.9.1",
+    "jupyterlab": "4.6.4",
+    "ipykernel": "7.4.0",
+    "tqdm": "4.70.1"
+  },
+  "cuda_available": true,
+  "cuda_runtime": "12.8",
+  "gpu_name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "gpu_total_bytes": 6438780928,
+  "tensor_check": [[2.0, 2.0], [2.0, 2.0]],
+  "models": [
+    {
+      "id": "mobilenetv4_conv_small.e2400_r224_in1k",
+      "shape": [2, 2], "finite": true, "device": "cuda:0",
+      "pretrained": false, "free_bytes_after_cleanup": 5280628736
+    },
+    {
+      "id": "repvit_m1.dist_in1k",
+      "shape": [2, 2], "finite": true, "device": "cuda:0",
+      "pretrained": false, "free_bytes_after_cleanup": 5280628736
+    },
+    {
+      "id": "shvit_s1.in1k",
+      "shape": [2, 2], "finite": true, "device": "cuda:0",
+      "pretrained": false, "free_bytes_after_cleanup": 5280628736
+    }
+  ],
+  "verification": {
+    "pip_check": "passed",
+    "script": "passed",
+    "notebook_execution": "passed",
+    "kernel": "tumorescerebrales (sys-prefix)",
+    "extensions": ["ms-python.python", "ms-toolsai.jupyter"],
+    "warnings": ["Windows Proactor/ZeroMQ selector-thread compatibility", "Local kernel TCP transport without encryption", "Optional IProgress widgets not installed"]
+  },
+  "scope": "Synthetic inference only; no dataset access, training, weight downloads or benchmark claims."
+}

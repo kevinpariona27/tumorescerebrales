@@ -1,0 +1,15 @@
+.venv/
+data/
+datasets/
+weights/
+checkpoints/
+*.pt
+*.pth
+*.onnx
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+*.tmp
+*.log
+results/*
+!results/.gitkeep
