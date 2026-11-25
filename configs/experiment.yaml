@@ -1,0 +1,40 @@
+# Single source of truth for the CT brain tumor experiments.
+# CLI flags override these values; CT_DATASET_DIR overrides data.dataset_dir.
+
+data:
+  dataset_dir: "C:/Users/kevin/Downloads/Brain Tumor CT scan Images"
+  class_names: [Healthy, Tumor]
+  img_size: 224
+
+dedup:
+  # 64-bit DCT perceptual hash. Images with Hamming distance <= threshold
+  # (or identical MD5) are linked into the same similarity group, which acts
+  # as a patient/series proxy because the dataset has no patient IDs.
+  # Chosen from the threshold sweep in splits/dedup_report.json plus visual
+  # inspection of pairs: d<=4 are adjacent slices of the same study, d=6 is
+  # mixed, d>=8 unrelated. Transitive chaining explodes above 6 (largest
+  # group 2338 images at d=8), so 4 is used for grouping.
+  phash_hamming_threshold: 4
+  # Residual cross-partition pairs at this looser distance are reported only.
+  audit_hamming_threshold: 6
+  drop_exact_duplicates: true
+
+splits:
+  output_dir: splits
+  n_folds: 5
+  # Validation groups are carved from each fold's training groups.
+  val_fraction: 0.15
+  seeds: [42, 1337, 2024]
+
+training:
+  models: [mobilenetv4, repvit, shvit]
+  treatment: t3_full
+  epochs: 20
+  batch_size: 32
+  lr: 0.0001
+  weight_decay: 0.0001
+  patience: 5
+  num_workers: 0
+  deterministic: true
+
+output_dir: results

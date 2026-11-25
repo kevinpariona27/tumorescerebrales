@@ -1,0 +1,346 @@
+{
+  "dataset_dir": "C:\\Users\\kevin\\Downloads\\Brain Tumor CT scan Images",
+  "dataset_fingerprint_sha256": "333ad54c8c49c0d5c6c861b06010b9d8c3871e5d0e95ee689e499e187ec06f7d",
+  "n_images": 4618,
+  "n_exact_duplicates": 3,
+  "n_label_conflicting_md5_copies": 0,
+  "n_excluded": 3,
+  "n_kept": 4615,
+  "phash_hamming_threshold": 4,
+  "audit_hamming_threshold": 6,
+  "groups_at_threshold": {
+    "n_groups": 3630,
+    "n_singletons": 3313,
+    "images_in_multi_groups": 1302,
+    "largest_group": 170,
+    "label_conflicting_groups": 16
+  },
+  "threshold_sweep": [
+    {
+      "threshold": 0,
+      "images_with_neighbor": 196,
+      "n_groups": 4507,
+      "n_singletons": 4422,
+      "images_in_multi_groups": 196,
+      "largest_group": 5,
+      "label_conflicting_groups": 1
+    },
+    {
+      "threshold": 1,
+      "images_with_neighbor": 196,
+      "n_groups": 4507,
+      "n_singletons": 4422,
+      "images_in_multi_groups": 196,
+      "largest_group": 5,
+      "label_conflicting_groups": 1
+    },
+    {
+      "threshold": 2,
+      "images_with_neighbor": 691,
+      "n_groups": 4135,
+      "n_singletons": 3927,
+      "images_in_multi_groups": 691,
+      "largest_group": 49,
+      "label_conflicting_groups": 10
+    },
+    {
+      "threshold": 3,
+      "images_with_neighbor": 691,
+      "n_groups": 4135,
+      "n_singletons": 3927,
+      "images_in_multi_groups": 691,
+      "largest_group": 49,
+      "label_conflicting_groups": 10
+    },
+    {
+      "threshold": 4,
+      "images_with_neighbor": 1305,
+      "n_groups": 3630,
+      "n_singletons": 3313,
+      "images_in_multi_groups": 1305,
+      "largest_group": 171,
+      "label_conflicting_groups": 16
+    },
+    {
+      "threshold": 5,
+      "images_with_neighbor": 1305,
+      "n_groups": 3630,
+      "n_singletons": 3313,
+      "images_in_multi_groups": 1305,
+      "largest_group": 171,
+      "label_conflicting_groups": 16
+    },
+    {
+      "threshold": 6,
+      "images_with_neighbor": 2044,
+      "n_groups": 2928,
+      "n_singletons": 2574,
+      "images_in_multi_groups": 2044,
+      "largest_group": 487,
+      "label_conflicting_groups": 27
+    },
+    {
+      "threshold": 7,
+      "images_with_neighbor": 2044,
+      "n_groups": 2928,
+      "n_singletons": 2574,
+      "images_in_multi_groups": 2044,
+      "largest_group": 487,
+      "label_conflicting_groups": 27
+    },
+    {
+      "threshold": 8,
+      "images_with_neighbor": 3054,
+      "n_groups": 1827,
+      "n_singletons": 1564,
+      "images_in_multi_groups": 3054,
+      "largest_group": 2338,
+      "label_conflicting_groups": 24
+    },
+    {
+      "threshold": 9,
+      "images_with_neighbor": 3054,
+      "n_groups": 1827,
+      "n_singletons": 1564,
+      "images_in_multi_groups": 3054,
+      "largest_group": 2338,
+      "label_conflicting_groups": 24
+    },
+    {
+      "threshold": 10,
+      "images_with_neighbor": 3951,
+      "n_groups": 756,
+      "n_singletons": 667,
+      "images_in_multi_groups": 3951,
+      "largest_group": 3742,
+      "label_conflicting_groups": 8
+    },
+    {
+      "threshold": 11,
+      "images_with_neighbor": 3951,
+      "n_groups": 756,
+      "n_singletons": 667,
+      "images_in_multi_groups": 3951,
+      "largest_group": 3742,
+      "label_conflicting_groups": 8
+    },
+    {
+      "threshold": 12,
+      "images_with_neighbor": 4422,
+      "n_groups": 221,
+      "n_singletons": 196,
+      "images_in_multi_groups": 4422,
+      "largest_group": 4369,
+      "label_conflicting_groups": 3
+    },
+    {
+      "threshold": 13,
+      "images_with_neighbor": 4422,
+      "n_groups": 221,
+      "n_singletons": 196,
+      "images_in_multi_groups": 4422,
+      "largest_group": 4369,
+      "label_conflicting_groups": 3
+    },
+    {
+      "threshold": 14,
+      "images_with_neighbor": 4567,
+      "n_groups": 57,
+      "n_singletons": 51,
+      "images_in_multi_groups": 4567,
+      "largest_group": 4557,
+      "label_conflicting_groups": 2
+    },
+    {
+      "threshold": 15,
+      "images_with_neighbor": 4567,
+      "n_groups": 57,
+      "n_singletons": 51,
+      "images_in_multi_groups": 4567,
+      "largest_group": 4557,
+      "label_conflicting_groups": 2
+    },
+    {
+      "threshold": 16,
+      "images_with_neighbor": 4613,
+      "n_groups": 6,
+      "n_singletons": 5,
+      "images_in_multi_groups": 4613,
+      "largest_group": 4613,
+      "label_conflicting_groups": 1
+    }
+  ],
+  "audit_per_seed": {
+    "42": {
+      "folds": [
+        {
+          "fold": 0,
+          "leaked_groups": 0,
+          "n_train": 3165,
+          "n_val": 528,
+          "n_test": 922,
+          "cross_partition_near_duplicates": 0,
+          "min_heldout_to_train_hamming": 6,
+          "test_tumor_ratio": 0.5011
+        },
+        {
+          "fold": 1,
+          "leaked_groups": 0,
+          "n_train": 3165,
+          "n_val": 528,
+          "n_test": 922,
+          "cross_partition_near_duplicates": 0,
+          "min_heldout_to_train_hamming": 6,
+          "test_tumor_ratio": 0.5011
+        },
+        {
+          "fold": 2,
+          "leaked_groups": 0,
+          "n_train": 3163,
+          "n_val": 528,
+          "n_test": 924,
+          "cross_partition_near_duplicates": 0,
+          "min_heldout_to_train_hamming": 6,
+          "test_tumor_ratio": 0.5022
+        },
+        {
+          "fold": 3,
+          "leaked_groups": 0,
+          "n_train": 3163,
+          "n_val": 528,
+          "n_test": 924,
+          "cross_partition_near_duplicates": 0,
+          "min_heldout_to_train_hamming": 6,
+          "test_tumor_ratio": 0.5022
+        },
+        {
+          "fold": 4,
+          "leaked_groups": 0,
+          "n_train": 3164,
+          "n_val": 528,
+          "n_test": 923,
+          "cross_partition_near_duplicates": 0,
+          "min_heldout_to_train_hamming": 6,
+          "test_tumor_ratio": 0.5016
+        }
+      ],
+      "leaked_groups_total": 0,
+      "cross_partition_near_duplicates_total": 0,
+      "residual_near_duplicates_at_audit_threshold": 1964
+    },
+    "1337": {
+      "folds": [
+        {
+          "fold": 0,
+          "leaked_groups": 0,
+          "n_train": 3163,
+          "n_val": 528,
+          "n_test": 924,
+          "cross_partition_near_duplicates": 0,
+          "min_heldout_to_train_hamming": 6,
+          "test_tumor_ratio": 0.5022
+        },
+        {
+          "fold": 1,
+          "leaked_groups": 0,
+          "n_train": 3165,
+          "n_val": 528,
+          "n_test": 922,
+          "cross_partition_near_duplicates": 0,
+          "min_heldout_to_train_hamming": 6,
+          "test_tumor_ratio": 0.5011
+        },
+        {
+          "fold": 2,
+          "leaked_groups": 0,
+          "n_train": 3165,
+          "n_val": 528,
+          "n_test": 922,
+          "cross_partition_near_duplicates": 0,
+          "min_heldout_to_train_hamming": 6,
+          "test_tumor_ratio": 0.5011
+        },
+        {
+          "fold": 3,
+          "leaked_groups": 0,
+          "n_train": 3164,
+          "n_val": 528,
+          "n_test": 923,
+          "cross_partition_near_duplicates": 0,
+          "min_heldout_to_train_hamming": 6,
+          "test_tumor_ratio": 0.5016
+        },
+        {
+          "fold": 4,
+          "leaked_groups": 0,
+          "n_train": 3163,
+          "n_val": 528,
+          "n_test": 924,
+          "cross_partition_near_duplicates": 0,
+          "min_heldout_to_train_hamming": 6,
+          "test_tumor_ratio": 0.5022
+        }
+      ],
+      "leaked_groups_total": 0,
+      "cross_partition_near_duplicates_total": 0,
+      "residual_near_duplicates_at_audit_threshold": 1897
+    },
+    "2024": {
+      "folds": [
+        {
+          "fold": 0,
+          "leaked_groups": 0,
+          "n_train": 3165,
+          "n_val": 528,
+          "n_test": 922,
+          "cross_partition_near_duplicates": 0,
+          "min_heldout_to_train_hamming": 6,
+          "test_tumor_ratio": 0.5011
+        },
+        {
+          "fold": 1,
+          "leaked_groups": 0,
+          "n_train": 3165,
+          "n_val": 528,
+          "n_test": 922,
+          "cross_partition_near_duplicates": 0,
+          "min_heldout_to_train_hamming": 6,
+          "test_tumor_ratio": 0.5011
+        },
+        {
+          "fold": 2,
+          "leaked_groups": 0,
+          "n_train": 3163,
+          "n_val": 528,
+          "n_test": 924,
+          "cross_partition_near_duplicates": 0,
+          "min_heldout_to_train_hamming": 6,
+          "test_tumor_ratio": 0.5022
+        },
+        {
+          "fold": 3,
+          "leaked_groups": 0,
+          "n_train": 3164,
+          "n_val": 528,
+          "n_test": 923,
+          "cross_partition_near_duplicates": 0,
+          "min_heldout_to_train_hamming": 6,
+          "test_tumor_ratio": 0.5016
+        },
+        {
+          "fold": 4,
+          "leaked_groups": 0,
+          "n_train": 3163,
+          "n_val": 528,
+          "n_test": 924,
+          "cross_partition_near_duplicates": 0,
+          "min_heldout_to_train_hamming": 6,
+          "test_tumor_ratio": 0.5022
+        }
+      ],
+      "leaked_groups_total": 0,
+      "cross_partition_near_duplicates_total": 0,
+      "residual_near_duplicates_at_audit_threshold": 1896
+    }
+  }
+}
