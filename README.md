@@ -87,6 +87,35 @@ Salidas en `splits/` (versionadas):
 - `sensitivity` es el recall de la clase **Tumor**. Antes se reportaba el recall macro. También se reporta `balanced_accuracy`.
 - Pruebas: `.\.venv\Scripts\python.exe -m unittest discover -s tests -t .`
 
+### 2.3. Grilla experimental (Fase 2)
+
+Diseño: (3 modelos + 2 baselines CNN) × 3 tratamientos × 5 folds × 3 semillas. Cada corrida usa las particiones por grupos de la Fase 1.
+
+- **Tratamientos sobre bloques reales** (`src/treatments.py`). Las capas se agrupan con el `group_matcher` fino de timm (stem, cada bloque y la conv final); RepViT usa un respaldo por etapa/bloque.
+  - **T1:** solo se entrena `get_classifier()` (linear probe). Las BatchNorm congeladas quedan en modo `eval`, así no actualizan sus estadísticas.
+  - **T2:** se entrenan el último 25% de los grupos del backbone más el clasificador.
+  - **T3:** se entrena todo.
+- **Learning rate por modelo × tratamiento** (`src/tune_lr.py`). Se prueba la grilla {1e-4, 3e-4, 1e-3} sobre la **validación** del fold 0 (semilla 42) y gana el mayor F1 macro (en empate, la menor pérdida). El test nunca se usa para elegir.
+- **Baselines:** MobileNetV3-Large y ResNet18 con el mismo protocolo; EfficientNet-B0 está disponible en el catálogo. Además, la réplica híbrida de Ghasemi et al. corre sobre los mismos folds: `train_hybrid.py --splits_seed ...`.
+- **Reanudable:** cada corrida se guarda en `results/group_cv/seed{S}/{tratamiento}/fold{k}/{modelo}.json`; si ya existe, se salta.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.tune_lr
+```
+```powershell
+.\.venv\Scripts\python.exe -m src.run_grid
+```
+```powershell
+.\.venv\Scripts\python.exe src\train_hybrid.py --splits_seed 42 1337 2024 --cache_file notebooks/results/ct_features_cache.npz
+```
+```powershell
+.\.venv\Scripts\python.exe -m src.aggregate
+```
+
+`src.aggregate` genera dos tablas en `results/group_cv/`:
+- `runs.csv`: una fila por corrida.
+- `summary.csv`: media ± desviación estándar por modelo × tratamiento.
+
 ---
 
 ## 3. Script Principal de Tesis: `src/train_comparison.py`

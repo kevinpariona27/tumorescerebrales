@@ -300,6 +300,88 @@ def run_experiment(
         return metrics
 
 
+def _image_key(path) -> str:
+    """Dataset-relative key ``Class/filename`` that survives moving the dataset folder."""
+    parts = Path(str(path).replace("\\", "/")).parts
+    return "/".join(parts[-2:])
+
+
+def map_paths_to_cache(cache_paths, fold_paths) -> np.ndarray:
+    """Indices into the feature cache for each fold image (matched by Class/filename)."""
+    index = {_image_key(p): i for i, p in enumerate(cache_paths)}
+    missing = [str(p) for p in fold_paths if _image_key(p) not in index]
+    if missing:
+        raise KeyError(f"{len(missing)} fold images are not in the feature cache, e.g. {missing[:3]}")
+    return np.array([index[_image_key(p)] for p in fold_paths], dtype=np.int64)
+
+
+def run_group_cv(
+    data_dict: Dict[str, np.ndarray],
+    cfg: Dict,
+    seeds: List[int],
+    folds: Optional[List[int]],
+    model_type: str,
+    k_best: int,
+    epochs: int,
+    batch_size: int,
+    lr: float,
+    patience: int,
+) -> None:
+    """Train the hybrid MLP on the leak-free group CV folds (same folds as the CNNs).
+
+    One JSON per run is written to results/group_cv/seed{S}/hybrid_{model_type}/fold{k}/ghasemi_{model_type}.json
+    with the same fields as src.train_comparison, so src.aggregate picks it up.
+    """
+    from src.config import resolve_path
+    from src.evaluate import compute_binary_test_metrics
+    from src.reproducibility import set_seed
+    from src.splits import load_fold, splits_file_for_seed
+
+    data_dir = Path(cfg["data"]["dataset_dir"])
+    out_root = resolve_path(cfg["output_dir"]) / "group_cv"
+    model_key = f"ghasemi_{model_type}"
+    treatment = f"hybrid_{model_type}"
+    device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+
+    for seed in seeds:
+        splits_path = splits_file_for_seed(resolve_path(cfg["splits"]["output_dir"]), seed)
+        n_folds = int(json.loads(splits_path.read_text(encoding="utf-8"))["meta"]["n_folds"])
+        for k in (folds if folds is not None else range(n_folds)):
+            run_file = out_root / f"seed{seed}" / treatment / f"fold{k}" / f"{model_key}.json"
+            if run_file.is_file():
+                print(f"[skip] {run_file}")
+                continue
+            fold = load_fold(splits_path, k, data_dir)
+            idx = {p: map_paths_to_cache(data_dict["paths"], fold[p][0]) for p in ("train", "val", "test")}
+            set_seed(seed)
+            t0 = time.time()
+            X_tr, X_val, X_te, _ = fuse_features(data_dict, idx["train"], idx["val"], idx["test"],
+                                                 k_best=k_best, model_type=model_type)
+            y = data_dict["labels"]
+            model, history, _ = train_mlp_model(
+                X_tr, y[idx["train"]], X_val, y[idx["val"]], epochs=epochs, batch_size=batch_size,
+                lr=lr, patience=patience, device=device, verbose=False,
+            )
+            test_loader = DataLoader(TensorDataset(torch.from_numpy(X_te), torch.from_numpy(y[idx["test"]])),
+                                     batch_size=batch_size, shuffle=False)
+            with torch.no_grad():
+                t_loss, _, preds, probs = evaluate_epoch(model, test_loader, nn.CrossEntropyLoss(), device)
+            metrics = compute_binary_test_metrics(y[idx["test"]], preds, probs[:, 1])
+            res = {
+                "model_key": model_key, "display_name": f"Ghasemi {model_type} MLP", "treatment": treatment,
+                "seed": seed, "fold": k, "lr": lr, "epochs_trained": len(history["val_loss"]),
+                "training_time_sec": round(time.time() - t0, 2), "test_loss": round(t_loss, 4), **metrics,
+                "efficiency": {"input_dims": int(X_tr.shape[1]),
+                               "trainable_parameters": sum(p.numel() for p in model.parameters())},
+                "history": history, "test_probs": probs.tolist(), "test_labels": y[idx["test"]].tolist(),
+                "test_paths": [str(p) for p in fold["test"][0]],
+            }
+            run_file.parent.mkdir(parents=True, exist_ok=True)
+            run_file.write_text(json.dumps(res), encoding="utf-8")
+            print(f"seed {seed} fold {k}: F1={metrics['f1_score']:.4f} Sens={metrics['sensitivity']:.4f} "
+                  f"Spec={metrics['specificity']:.4f} AUC={metrics['auc_roc']:.4f}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Replicate Ghasemi et al. (2025) Brain Tumor CT Hybrid Classifier")
     parser.add_argument("--data_dir", type=str, default=str(DEFAULT_DATASET_DIR), help="Path to CT dataset directory")
@@ -316,6 +398,10 @@ def main():
                         help="Model configuration or ablation suite")
     parser.add_argument("--max_samples", type=int, default=None, help="Limit samples per class for rapid execution")
     parser.add_argument("--output_dir", type=str, default="results", help="Directory for output metrics and plots")
+    parser.add_argument("--splits_seed", type=int, nargs="+", default=None,
+                        help="Run on the leak-free group CV folds of these seeds (see src.build_splits)")
+    parser.add_argument("--folds", type=int, nargs="+", default=None, help="Fold subset for --splits_seed")
+    parser.add_argument("--config", type=str, default=None, help="YAML config for --splits_seed mode")
 
     args = parser.parse_args()
 
@@ -344,6 +430,16 @@ def main():
         # Only cache if extracting full dataset or standard size
         if args.max_samples is None:
             save_features_cache(data_dict, cache_path)
+
+    # 2a. Leak-free group CV (Phase 2 baseline)
+    if args.splits_seed is not None:
+        from src.config import DEFAULT_CONFIG_PATH, load_config
+        cfg = load_config(args.config or DEFAULT_CONFIG_PATH, overrides={"output_dir": args.output_dir})
+        modes = ["base", "base_resnet", "base_alexnet", "hybrid"] if args.mode == "all_ablation" else [args.mode]
+        for m_type in modes:
+            run_group_cv(data_dict, cfg, args.splits_seed, args.folds, m_type, args.k_best,
+                         args.epochs, args.batch_size, args.lr, args.patience)
+        return
 
     # 2. Run requested mode
     if args.mode == "all_ablation":
