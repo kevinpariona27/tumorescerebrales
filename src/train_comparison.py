@@ -49,6 +49,7 @@ from src.dataset import (
 from src.evaluate import compute_binary_test_metrics
 from src.reproducibility import make_generator, seed_worker, set_seed
 from src.splits import load_fold, splits_file_for_seed
+from src.treatments import apply_treatment, set_frozen_norm_eval
 
 # Canonical architectures under investigation
 MODELS_CATALOG: Dict[str, Dict[str, str]] = {
@@ -68,23 +69,53 @@ MODELS_CATALOG: Dict[str, Dict[str, str]] = {
         "display_name": "MobileNetV3-Large (Baseline Semilla)",
         "timm_id": "mobilenetv3_large_100.ra_in1k",
     },
+    "resnet18": {
+        "display_name": "ResNet18 (Baseline)",
+        "timm_id": "resnet18.a1_in1k",
+    },
+    "efficientnet_b0": {
+        "display_name": "EfficientNet-B0 (Baseline)",
+        "timm_id": "efficientnet_b0.ra_in1k",
+    },
 }
 
 
-class BrainTumorCTDataset(Dataset):
-    """PyTorch Dataset for brain CT images with augmentation and preprocessing."""
+# Decoded images already resized to the network input size, shared by every
+# dataset instance of the process (folds, models and treatments of a grid).
+_RESIZED_IMAGE_CACHE: Dict[Tuple[str, int], Image.Image] = {}
 
-    def __init__(self, paths: List[Path], labels: np.ndarray, transform=None):
+
+class BrainTumorCTDataset(Dataset):
+    """PyTorch Dataset for brain CT images with augmentation and preprocessing.
+
+    With ``cache_size`` set, each image is decoded and resized to
+    ``cache_size x cache_size`` once and kept in RAM. Every transform pipeline
+    starts with the same ``Resize``, which is a no-op on an image of that size,
+    so cached and uncached samples are identical; only disk I/O is saved.
+    """
+
+    def __init__(self, paths: List[Path], labels: np.ndarray, transform=None, cache_size: Optional[int] = None):
         self.paths = paths
         self.labels = labels
         self.transform = transform
+        self.cache_size = cache_size
 
     def __len__(self) -> int:
         return len(self.paths)
 
+    def _load(self, path: Path) -> Image.Image:
+        if self.cache_size is None:
+            return Image.open(path).convert("RGB")
+        key = (str(path), self.cache_size)
+        image = _RESIZED_IMAGE_CACHE.get(key)
+        if image is None:
+            with Image.open(path) as raw:
+                image = transforms.Resize((self.cache_size, self.cache_size))(raw.convert("RGB"))
+            _RESIZED_IMAGE_CACHE[key] = image
+        return image
+
     def __getitem__(self, idx: int) -> Tuple[torch.Tensor, int]:
-        path = self.paths[idx]
-        image = Image.open(path).convert("RGB")
+        image = self._load(self.paths[idx])
         if self.transform is not None:
             image = self.transform(image)
         label = int(self.labels[idx])
@@ -166,8 +197,9 @@ def train_one_epoch(
     optimizer: torch.optim.Optimizer,
     device: torch.device,
 ) -> Tuple[float, float]:
-    """Train model for one epoch."""
+    """Train model for one epoch (frozen BatchNorm layers stay in eval mode)."""
     model.train()
+    set_frozen_norm_eval(model)
     total_loss = 0.0
     correct = 0
     total = 0
@@ -269,34 +301,12 @@ def train_and_evaluate_model(
     # Initialize model with pre-trained ImageNet weights
     model = timm.create_model(timm_id, pretrained=True, num_classes=num_classes).to(device)
 
-    # Configure experimental treatment
-    if treatment in ["t1", "t1_frozen", "feature_extractor"]:
-        for param in model.parameters():
-            param.requires_grad = False
-        classifier_module = (
-            model.get_classifier()
-            if hasattr(model, "get_classifier")
-            else getattr(model, "head", getattr(model, "fc", None))
-        )
-        if classifier_module is not None:
-            for p in classifier_module.parameters():
-                p.requires_grad = True
-        else:
-            list(model.parameters())[-1].requires_grad = True
-        if verbose:
-            print("  -> [1° TRATAMIENTO]: Backbone 100% congelado. Extractor estático de características.")
-    elif treatment in ["t2", "t2_unfreeze_25", "partial"]:
-        all_params = list(model.parameters())
-        unfreeze_idx = int(len(all_params) * 0.75)
-        for i, p in enumerate(all_params):
-            p.requires_grad = (i >= unfreeze_idx)
-        if verbose:
-            print("  -> [2° TRATAMIENTO]: Adaptación de dominio con el 25% final de capas descongeladas.")
-    else:
-        for param in model.parameters():
-            param.requires_grad = True
-        if verbose:
-            print("  -> [3° TRATAMIENTO]: Ajuste fino completo (100% de capas entrenables end-to-end).")
+    # Configure experimental treatment over real layer groups (see src/treatments.py)
+    treatment_info = apply_treatment(model, treatment)
+    treatment = treatment_info["treatment"]
+    if verbose:
+        print(f"  -> {treatment}: {treatment_info['unfrozen_backbone_groups']}/"
+              f"{treatment_info['n_backbone_groups']} backbone layer groups unfrozen + classifier")
 
     # Benchmark efficiency before training (pure forward latency)
     eff_metrics = benchmark_efficiency(model, device)
@@ -377,6 +387,9 @@ def train_and_evaluate_model(
         "display_name": display_name,
         "timm_id": timm_id,
         "treatment": treatment,
+        "treatment_info": treatment_info,
+        "lr": lr,
+        "epochs_trained": len(history["val_loss"]),
         "training_time_sec": round(training_time_sec, 2),
         "test_loss": round(t_loss, 4),
         **metrics,
@@ -513,7 +526,8 @@ def _build_loaders(partitions: Dict[str, Partition], img_size: int, batch_size: 
     train_tf, eval_tf = get_data_transforms(img_size=img_size)
     loaders = {}
     for name, (paths, labels) in partitions.items():
-        ds = BrainTumorCTDataset(paths, labels, transform=train_tf if name == "train" else eval_tf)
+        ds = BrainTumorCTDataset(paths, labels, transform=train_tf if name == "train" else eval_tf,
+                                 cache_size=img_size)
         loaders[name] = DataLoader(
             ds,
             batch_size=batch_size,
@@ -544,17 +558,35 @@ def print_summary_table(results: Dict[str, Dict]) -> None:
 
 
 def run_experiment(partitions: Dict[str, Partition], cfg: Dict, seed: int,
-                   output_dir: Path, device: torch.device) -> Dict[str, Dict]:
-    """Train every configured model on one fixed partition and save outputs."""
+                   output_dir: Path, device: torch.device, fold: Optional[int] = None,
+                   models: Optional[List[str]] = None, lr_map: Optional[Dict[str, float]] = None,
+                   overwrite: bool = False, save_checkpoints: bool = True,
+                   make_plots: bool = True) -> Dict[str, Dict]:
+    """Train each model on one fixed partition; one ``{model}.json`` per run.
+
+    Existing run files are reused unless ``overwrite`` is set, so interrupted
+    grids resume where they stopped. ``lr_map`` maps ``"model/treatment"`` to a
+    tuned learning rate (falls back to ``training.lr``).
+    """
     tr_cfg = cfg["training"]
+    treatment = tr_cfg["treatment"]
     output_dir.mkdir(parents=True, exist_ok=True)
     for name, (paths, labels) in partitions.items():
         print(f"  {name:<5}: {len(paths)} images ({int(np.sum(labels == 0))} Healthy, {int(np.sum(labels == 1))} Tumor)")
 
-    loaders = _build_loaders(partitions, cfg["data"]["img_size"], tr_cfg["batch_size"],
-                             tr_cfg["num_workers"], seed)
+    loaders = None
     results: Dict[str, Dict] = {}
-    for model_key in tr_cfg["models"]:
+    for model_key in models or tr_cfg["models"]:
+        run_file = output_dir / f"{model_key}.json"
+        if run_file.is_file() and not overwrite:
+            with open(run_file, "r", encoding="utf-8") as fh:
+                results[model_key] = json.load(fh)
+            print(f"  [skip] {model_key}: already done ({run_file.name})")
+            continue
+        if loaders is None:
+            loaders = _build_loaders(partitions, cfg["data"]["img_size"], tr_cfg["batch_size"],
+                                     tr_cfg["num_workers"], seed)
+        lr = float((lr_map or {}).get(f"{model_key}/{treatment}", tr_cfg["lr"]))
         # Re-seed per model so each run is independent of model order.
         set_seed(seed, deterministic=tr_cfg.get("deterministic", True))
         res = train_and_evaluate_model(
@@ -564,23 +596,27 @@ def run_experiment(partitions: Dict[str, Partition], cfg: Dict, seed: int,
             test_loader=loaders["test"],
             num_classes=len(CLASS_NAMES),
             epochs=tr_cfg["epochs"],
-            lr=tr_cfg["lr"],
+            lr=lr,
             patience=tr_cfg["patience"],
-            treatment=tr_cfg["treatment"],
+            treatment=treatment,
             weight_decay=tr_cfg["weight_decay"],
             device=device,
-            save_ckpt_path=output_dir / "checkpoints" / f"best_{model_key}.pt",
+            save_ckpt_path=(output_dir / "checkpoints" / f"best_{model_key}.pt") if save_checkpoints else None,
             verbose=True,
         )
         res["seed"] = seed
+        res["fold"] = fold
         res["test_paths"] = [str(p) for p in partitions["test"][0]]
+        with open(run_file, "w", encoding="utf-8") as fh:
+            json.dump(res, fh, ensure_ascii=False)
         results[model_key] = res
 
-    generate_comparison_plots(results, output_dir)
+    if make_plots:
+        generate_comparison_plots(results, output_dir)
     with open(output_dir / "comparison_summary.json", "w", encoding="utf-8") as fh:
         json.dump(results, fh, indent=2, ensure_ascii=False)
     with open(output_dir / "run_config.json", "w", encoding="utf-8") as fh:
-        json.dump({"seed": seed, "config": cfg}, fh, indent=2, ensure_ascii=False)
+        json.dump({"seed": seed, "fold": fold, "config": cfg}, fh, indent=2, ensure_ascii=False)
     print(f"\nResults saved to: {output_dir}")
     print_summary_table(results)
     return results
@@ -642,7 +678,7 @@ def main():
         fold = load_fold(splits_path, k, data_dir)
         partitions = {name: _limit_per_class(*fold[name], args.max_samples) for name in ("train", "val", "test")}
         run_dir = out_root / "group_cv" / f"seed{seed}" / cfg["training"]["treatment"] / f"fold{k}"
-        run_experiment(partitions, cfg, seed, run_dir, device)
+        run_experiment(partitions, cfg, seed, run_dir, device, fold=k)
 
 
 if __name__ == "__main__":

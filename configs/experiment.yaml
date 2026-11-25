@@ -28,7 +28,12 @@ splits:
 
 training:
   models: [mobilenetv4, repvit, shvit]
+  # Reference CNNs trained under the same protocol (src.run_grid includes them).
+  # efficientnet_b0 is also available in MODELS_CATALOG.
+  baselines: [mobilenetv3, resnet18]
+  # treatment: single-run default; treatments: the full grid (src.run_grid).
   treatment: t3_full
+  treatments: [t1_frozen, t2_unfreeze_25, t3_full]
   epochs: 20
   batch_size: 32
   lr: 0.0001
@@ -36,5 +41,13 @@ training:
   patience: 5
   num_workers: 0
   deterministic: true
+
+# LR selection (src.tune_lr): validation partition of one fold only; test is never used.
+tuning:
+  seed: 42
+  fold: 0
+  lr_grid: [0.0001, 0.0003, 0.001]
+  epochs: 20
+  output_file: results/lr_selection.json
 
 output_dir: results
