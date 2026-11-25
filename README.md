@@ -116,6 +116,25 @@ Diseño: (3 modelos + 2 baselines CNN) × 3 tratamientos × 5 folds × 3 semilla
 - `runs.csv`: una fila por corrida.
 - `summary.csv`: media ± desviación estándar por modelo × tratamiento.
 
+### 2.4. Benchmark de eficiencia (Fase 3)
+
+`src/benchmark.py` mide cada arquitectura **tal como se desplegaría**, en lugar de usar la latencia que se registra durante el entrenamiento:
+
+- **Reparametrización:** se aplica `timm.utils.reparameterize_model`. RepViT y SHViT fusionan todas sus BatchNorm, con diferencia máxima de logits < 1e-3 comprobada en cada corrida. MobileNetV4/V3 y ResNet18 no tienen reparametrización estructural.
+- **Backends:**
+  - `torch-gpu`: FP32 y FP16, cronometrado con eventos CUDA.
+  - `torch-cpu`: FP32.
+  - `onnx-cpu`: ONNX Runtime con optimización completa del grafo. Como fusiona Conv+BN en **todos** los modelos, es la comparación justa entre arquitecturas.
+- **Configuraciones:** batch 1 y 32. Se reporta mediana e IQR (p25–p75) sobre 1000 corridas en GPU (200 en CPU a batch 1), además de latencia por imagen, throughput, parámetros y GFLOPs (`torch.utils.flop_counter`; GFLOPs = 2 × GMACs).
+- **Guardia de GPU:** si `nvidia-smi` reporta más de 10% de uso (por ejemplo, durante el entrenamiento), el script se niega a medir en GPU, salvo que se pase `--force`. Las latencias medidas con la GPU compartida no son válidas.
+- **Las mediciones de CPU también deben tomarse con la máquina en reposo.**
+
+```powershell
+.\.venv\Scripts\python.exe -m src.benchmark
+```
+
+Salidas en `results/efficiency/`: `benchmark.json` (entorno, versiones y resultados), `benchmark.csv` y los modelos en `onnx/`.
+
 ---
 
 ## 3. Script Principal de Tesis: `src/train_comparison.py`
