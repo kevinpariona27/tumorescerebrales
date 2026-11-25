@@ -16,7 +16,10 @@
 ```plaintext
 tumorescerebrales/
 ├── configs/
-│   └── environment.json         # Registro verificado de especificaciones de hardware y paquetes
+│   ├── environment.json         # Registro verificado de especificaciones de hardware y paquetes
+│   └── experiment.yaml          # Parámetros del experimento (fuente única)
+├── splits/                      # Grupos pHash, folds por semilla y auditoría de fuga
+├── tests/                       # Pruebas unittest (config, semillas, métricas, dedup, splits)
 ├── notebooks/
 │   ├── 00_verificar_entorno.ipynb               # Verificación inicial de CUDA y modelos
 │   ├── 01_reproduccion_articulo_semilla.ipynb   # Replicación del modelo híbrido (Ghasemi et al., 2025)
@@ -51,6 +54,41 @@ tumorescerebrales/
 
 ---
 
+### 2.1. Particiones sin fuga de datos (Fase 1)
+
+El dataset agrega seis fuentes públicas y **no trae identificadores de paciente**. Una partición aleatoria por imagen pone cortes vecinos del mismo estudio en train y en test: con el split antiguo 70/15/15 (semilla 42), **164 de 693 imágenes de test (23.7%) tenían en train una imagen a distancia pHash ≤ 4**, es decir, un corte del mismo estudio.
+
+Protocolo actual (`src/build_splits.py`):
+1. **Duplicados exactos** (MD5): se conserva la primera copia y se excluyen las demás (3 imágenes).
+2. **Hash perceptual** (pHash DCT de 64 bits). Dos imágenes quedan enlazadas si su distancia de Hamming es ≤ `k` o si su MD5 es idéntico; las componentes conexas forman **grupos de similitud**, que funcionan como sustituto del paciente.
+3. **Elección de `k = 4`**, a partir del barrido 0–16 y de una inspección visual de pares:
+   - d ≤ 4: cortes del mismo estudio.
+   - d = 6: casos mixtos.
+   - d ≥ 8: imágenes no relacionadas.
+   - Además, por encima de 6 la cadena transitiva se dispara: con d = 8, el grupo más grande reúne 2,338 imágenes.
+4. **`StratifiedGroupKFold` con 5 folds** para test. Dentro de cada fold, otro split por grupos reserva ~15% del desarrollo para validación. Se generan 3 semillas (42, 1337, 2024).
+5. **Auditoría:** 0 grupos compartidos entre train/val/test y 0 pares a d ≤ 4 entre particiones. Como diagnóstico, también se reporta cuántas imágenes de val/test tienen un vecino en train a d ≤ 6.
+
+Limitaciones: los grupos son una aproximación, no un agrupamiento real por paciente. 16 grupos mezclan etiquetas (posibles cortes del mismo paciente con y sin lesión visible).
+
+```powershell
+.\.venv\Scripts\python.exe -m src.build_splits --config configs/experiment.yaml
+```
+
+Salidas en `splits/` (versionadas):
+- `groups.csv`: MD5, pHash, grupo y exclusiones por imagen.
+- `folds_seed{S}.json`: los folds de cada semilla.
+- `dedup_report.json`: barrido de umbrales y auditoría de fuga.
+
+### 2.2. Configuración y reproducibilidad (Fase 0)
+
+- `configs/experiment.yaml` es la única fuente de parámetros. Los flags de la CLI la sobrescriben, y la variable de entorno `CT_DATASET_DIR` sobrescribe la ruta del dataset.
+- `src/reproducibility.py` fija las semillas de Python, NumPy y PyTorch (CPU/CUDA), activa `cudnn.deterministic` y siembra los `DataLoader`. Dos corridas con la misma semilla producen historiales y probabilidades idénticos.
+- `sensitivity` es el recall de la clase **Tumor**. Antes se reportaba el recall macro. También se reporta `balanced_accuracy`.
+- Pruebas: `.\.venv\Scripts\python.exe -m unittest discover -s tests -t .`
+
+---
+
 ## 3. Script Principal de Tesis: `src/train_comparison.py`
 
 Compara rigurosamente **MobileNetV4**, **RepViT** y **SHViT** (y opcionalmente **MobileNetV3** como baseline del artículo seminal de Mathivanan et al. 2024):
@@ -65,14 +103,21 @@ Compara rigurosamente **MobileNetV4**, **RepViT** y **SHViT** (y opcionalmente *
 
 ### Comandos de Ejecución en PowerShell:
 
-- **Prueba rápida de verificación (smoke test):**
+Por defecto se usan los splits por grupos (`--split group`), así que primero hay que generarlos con `src.build_splits`. Los resultados se guardan en `results/group_cv/seed{S}/{tratamiento}/fold{k}/`.
+
+- **Prueba rápida de verificación (smoke test, fold 0):**
   ```powershell
-  .\.venv\Scripts\python.exe src\train_comparison.py --max_samples 20 --epochs 2
+  .\.venv\Scripts\python.exe src\train_comparison.py --max_samples 20 --epochs 2 --fold 0
   ```
 
-- **Ejecución completa del experimento de tesis (20 épocas, dataset completo):**
+- **Ejecución completa (5 folds de una semilla y un tratamiento):**
   ```powershell
-  .\.venv\Scripts\python.exe src\train_comparison.py --epochs 20 --batch_size 32
+  .\.venv\Scripts\python.exe src\train_comparison.py --seed 42 --treatment t3_full
+  ```
+
+- **Reproducir el split antiguo por imagen (solo para comparar con resultados previos):**
+  ```powershell
+  .\.venv\Scripts\python.exe src\train_comparison.py --split legacy
   ```
 
 - **Incluir el baseline del artículo semilla (MobileNetV3):**

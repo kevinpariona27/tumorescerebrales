@@ -27,34 +27,28 @@ from typing import Dict, List, Optional, Tuple
 import matplotlib.pyplot as plt
 import numpy as np
 from PIL import Image
-from sklearn.metrics import (
-    accuracy_score,
-    confusion_matrix,
-    f1_score,
-    precision_score,
-    recall_score,
-    roc_auc_score,
-    roc_curve,
-)
-from sklearn.model_selection import StratifiedKFold
+from sklearn.metrics import roc_curve
 import timm
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms
-from tqdm import tqdm
 
 # Ensure project root in python path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from src.config import DEFAULT_CONFIG_PATH, load_config, resolve_path
 from src.dataset import (
     CLASS_NAMES,
     DEFAULT_DATASET_DIR,
     get_stratified_split,
     load_dataset_filelist,
 )
+from src.evaluate import compute_binary_test_metrics
+from src.reproducibility import make_generator, seed_worker, set_seed
+from src.splits import load_fold, splits_file_for_seed
 
 # Canonical architectures under investigation
 MODELS_CATALOG: Dict[str, Dict[str, str]] = {
@@ -249,11 +243,19 @@ def train_and_evaluate_model(
     epochs: int = 25,
     lr: float = 0.0001,
     patience: int = 5,
+    treatment: str = "t3_full",
+    weight_decay: float = 1e-4,
     device: Optional[torch.device] = None,
     save_ckpt_path: Optional[Path] = None,
     verbose: bool = True,
 ) -> Dict:
-    """Train a transfer learning model and evaluate predictive + efficiency metrics."""
+    """Train a transfer learning model under controlled experimental treatments.
+    
+    Treatments (Dr. Jose Yauri's experimental design):
+      - 't1_frozen': Feature Extractor (Backbone 100% frozen, only classification head trainable).
+      - 't2_unfreeze_25': Partial Fine-Tuning (Top 25% of layers unfreezed for domain adaptation).
+      - 't3_full': Full End-to-End Fine-Tuning (100% of layers trainable).
+    """
     if device is None:
         device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
 
@@ -262,21 +264,54 @@ def train_and_evaluate_model(
     display_name = model_info["display_name"]
 
     if verbose:
-        print(f"\n{'='*70}\n[TRAINING] {display_name} ({timm_id})\n{'='*70}")
+        print(f"\n{'='*70}\n[TRAINING] {display_name} ({timm_id}) | Tratamiento: {treatment.upper()}\n{'='*70}")
 
     # Initialize model with pre-trained ImageNet weights
     model = timm.create_model(timm_id, pretrained=True, num_classes=num_classes).to(device)
 
+    # Configure experimental treatment
+    if treatment in ["t1", "t1_frozen", "feature_extractor"]:
+        for param in model.parameters():
+            param.requires_grad = False
+        classifier_module = (
+            model.get_classifier()
+            if hasattr(model, "get_classifier")
+            else getattr(model, "head", getattr(model, "fc", None))
+        )
+        if classifier_module is not None:
+            for p in classifier_module.parameters():
+                p.requires_grad = True
+        else:
+            list(model.parameters())[-1].requires_grad = True
+        if verbose:
+            print("  -> [1° TRATAMIENTO]: Backbone 100% congelado. Extractor estático de características.")
+    elif treatment in ["t2", "t2_unfreeze_25", "partial"]:
+        all_params = list(model.parameters())
+        unfreeze_idx = int(len(all_params) * 0.75)
+        for i, p in enumerate(all_params):
+            p.requires_grad = (i >= unfreeze_idx)
+        if verbose:
+            print("  -> [2° TRATAMIENTO]: Adaptación de dominio con el 25% final de capas descongeladas.")
+    else:
+        for param in model.parameters():
+            param.requires_grad = True
+        if verbose:
+            print("  -> [3° TRATAMIENTO]: Ajuste fino completo (100% de capas entrenables end-to-end).")
+
     # Benchmark efficiency before training (pure forward latency)
     eff_metrics = benchmark_efficiency(model, device)
+    trainable_p = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    eff_metrics["trainable_parameters"] = trainable_p
+
     if verbose:
         print(f"Latency: {eff_metrics['latency_ms']} ms/img | "
               f"Throughput: {eff_metrics['throughput_fps']} FPS | "
-              f"Params: {eff_metrics['total_parameters']/1e6:.2f}M | "
+              f"Params: {eff_metrics['total_parameters']/1e6:.2f}M (Entrenables: {trainable_p/1e6:.2f}M) | "
               f"VRAM: {eff_metrics['peak_vram_mib']} MiB")
 
     criterion = nn.CrossEntropyLoss()
-    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+    trainable_params = [p for p in model.parameters() if p.requires_grad]
+    optimizer = torch.optim.AdamW(trainable_params, lr=lr, weight_decay=weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=1e-6)
 
     history = {"train_loss": [], "val_loss": [], "train_acc": [], "val_acc": []}
@@ -324,46 +359,27 @@ def train_and_evaluate_model(
     # Final evaluation on unseen test set
     t_loss, t_acc, y_true, y_pred, y_probs = evaluate_model(model, test_loader, criterion, device)
 
-    # Detailed metrics
-    acc = float(accuracy_score(y_true, y_pred))
-    sens = float(recall_score(y_true, y_pred, average="macro", zero_division=0))
-    prec = float(precision_score(y_true, y_pred, average="macro", zero_division=0))
-    f1 = float(f1_score(y_true, y_pred, average="macro", zero_division=0))
-    cm = confusion_matrix(y_true, y_pred)
-
-    # Calculate specificity: TN / (TN + FP)
-    tn = int(cm[0, 0])
-    fp = int(cm[0, 1])
-    spec = tn / (tn + fp) if (tn + fp) > 0 else 0.0
-
-    auc = 0.0
-    try:
-        auc = float(roc_auc_score(y_true, y_probs[:, 1]))
-    except Exception:
-        auc = 0.0
+    # Detailed metrics; sensitivity is Tumor-class recall (not macro recall)
+    metrics = compute_binary_test_metrics(y_true, y_pred, y_probs[:, 1])
 
     if verbose:
         print("\nTest Set Final Results:")
-        print(f"  Accuracy:    {acc*100:.2f}%")
-        print(f"  Sensitivity: {sens*100:.2f}%")
-        print(f"  Specificity: {spec*100:.2f}%")
-        print(f"  Precision:   {prec*100:.2f}%")
-        print(f"  F1-Score:    {f1:.4f}")
-        print(f"  AUC-ROC:     {auc:.4f}")
+        print(f"  Accuracy:          {metrics['accuracy']*100:.2f}%")
+        print(f"  Sensitivity:       {metrics['sensitivity']*100:.2f}%")
+        print(f"  Specificity:       {metrics['specificity']*100:.2f}%")
+        print(f"  Balanced accuracy: {metrics['balanced_accuracy']*100:.2f}%")
+        print(f"  Precision (macro): {metrics['precision']*100:.2f}%")
+        print(f"  F1-Score (macro):  {metrics['f1_score']:.4f}")
+        print(f"  AUC-ROC:           {metrics['auc_roc']:.4f}")
 
     return {
         "model_key": model_key,
         "display_name": display_name,
         "timm_id": timm_id,
+        "treatment": treatment,
         "training_time_sec": round(training_time_sec, 2),
         "test_loss": round(t_loss, 4),
-        "accuracy": round(acc, 4),
-        "sensitivity": round(sens, 4),
-        "specificity": round(spec, 4),
-        "precision": round(prec, 4),
-        "f1_score": round(f1, 4),
-        "auc_roc": round(auc, 4),
-        "confusion_matrix": cm.tolist(),
+        **metrics,
         "efficiency": eff_metrics,
         "history": history,
         "test_probs": y_probs.tolist(),
@@ -469,95 +485,164 @@ def generate_comparison_plots(results: Dict[str, Dict], output_dir: Path):
     print(f"All comparison plots saved to: {plots_dir}")
 
 
+Partition = Tuple[List[Path], np.ndarray]
+
+
+def _limit_per_class(paths: List[Path], labels: np.ndarray, max_per_class: Optional[int]) -> Partition:
+    """Keep at most ``max_per_class`` samples per class (smoke tests only)."""
+    labels = np.asarray(labels)
+    if not max_per_class:
+        return list(paths), labels
+    keep: List[int] = []
+    for cls in np.unique(labels):
+        keep.extend(np.flatnonzero(labels == cls)[:max_per_class].tolist())
+    keep.sort()
+    return [paths[i] for i in keep], labels[keep]
+
+
+def _legacy_partitions(data_dir: Path, max_samples: Optional[int], seed: int) -> Dict[str, Partition]:
+    """Original image-level 70/15/15 split (kept only to reproduce old results)."""
+    paths, labels = load_dataset_filelist(data_dir, max_samples_per_class=max_samples)
+    tr, va, te = get_stratified_split(labels, 0.70, 0.15, 0.15, random_state=seed)
+    pick = lambda idx: ([paths[i] for i in idx], labels[idx])
+    return {"train": pick(tr), "val": pick(va), "test": pick(te)}
+
+
+def _build_loaders(partitions: Dict[str, Partition], img_size: int, batch_size: int,
+                   num_workers: int, seed: int) -> Dict[str, DataLoader]:
+    train_tf, eval_tf = get_data_transforms(img_size=img_size)
+    loaders = {}
+    for name, (paths, labels) in partitions.items():
+        ds = BrainTumorCTDataset(paths, labels, transform=train_tf if name == "train" else eval_tf)
+        loaders[name] = DataLoader(
+            ds,
+            batch_size=batch_size,
+            shuffle=(name == "train"),
+            num_workers=num_workers,
+            pin_memory=torch.cuda.is_available(),
+            worker_init_fn=seed_worker,
+            generator=make_generator(seed),
+        )
+    return loaders
+
+
+def print_summary_table(results: Dict[str, Dict]) -> None:
+    print("\n" + "=" * 110)
+    print("RESUMEN COMPARATIVO FINAL: DESEMPEÑO Y EFICIENCIA COMPUTACIONAL")
+    print("=" * 110)
+    print(f"{'Modelo':<16} | {'Params':<8} | {'Latencia':<10} | {'Throughput':<11} | {'Accuracy':<9} | "
+          f"{'Sensitivity':<11} | {'Specificity':<11} | {'Bal.Acc':<8} | {'F1-Score':<8} | {'AUC':<6}")
+    print("-" * 110)
+    for res in results.values():
+        eff = res["efficiency"]
+        print(f"{res['display_name'].split()[0]:<16} | {eff['total_parameters']/1e6:.2f}M{'':<3} | "
+              f"{eff['latency_ms']:.2f} ms{'':<3} | {eff['throughput_fps']:.1f} FPS{'':<3} | "
+              f"{res['accuracy']*100:.2f}%{'':<3} | {res['sensitivity']*100:.2f}%{'':<5} | "
+              f"{res['specificity']*100:.2f}%{'':<5} | {res['balanced_accuracy']*100:.2f}% | "
+              f"{res['f1_score']:.4f}{'':<2} | {res['auc_roc']:.4f}")
+    print("=" * 110)
+
+
+def run_experiment(partitions: Dict[str, Partition], cfg: Dict, seed: int,
+                   output_dir: Path, device: torch.device) -> Dict[str, Dict]:
+    """Train every configured model on one fixed partition and save outputs."""
+    tr_cfg = cfg["training"]
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for name, (paths, labels) in partitions.items():
+        print(f"  {name:<5}: {len(paths)} images ({int(np.sum(labels == 0))} Healthy, {int(np.sum(labels == 1))} Tumor)")
+
+    loaders = _build_loaders(partitions, cfg["data"]["img_size"], tr_cfg["batch_size"],
+                             tr_cfg["num_workers"], seed)
+    results: Dict[str, Dict] = {}
+    for model_key in tr_cfg["models"]:
+        # Re-seed per model so each run is independent of model order.
+        set_seed(seed, deterministic=tr_cfg.get("deterministic", True))
+        res = train_and_evaluate_model(
+            model_key=model_key,
+            train_loader=loaders["train"],
+            val_loader=loaders["val"],
+            test_loader=loaders["test"],
+            num_classes=len(CLASS_NAMES),
+            epochs=tr_cfg["epochs"],
+            lr=tr_cfg["lr"],
+            patience=tr_cfg["patience"],
+            treatment=tr_cfg["treatment"],
+            weight_decay=tr_cfg["weight_decay"],
+            device=device,
+            save_ckpt_path=output_dir / "checkpoints" / f"best_{model_key}.pt",
+            verbose=True,
+        )
+        res["seed"] = seed
+        res["test_paths"] = [str(p) for p in partitions["test"][0]]
+        results[model_key] = res
+
+    generate_comparison_plots(results, output_dir)
+    with open(output_dir / "comparison_summary.json", "w", encoding="utf-8") as fh:
+        json.dump(results, fh, indent=2, ensure_ascii=False)
+    with open(output_dir / "run_config.json", "w", encoding="utf-8") as fh:
+        json.dump({"seed": seed, "config": cfg}, fh, indent=2, ensure_ascii=False)
+    print(f"\nResults saved to: {output_dir}")
+    print_summary_table(results)
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser(description="Thesis Experiment: MobileNetV4 vs RepViT vs SHViT on CT Scan")
-    parser.add_argument("--data_dir", type=str, default=str(DEFAULT_DATASET_DIR), help="Path to CT dataset directory")
-    parser.add_argument("--models", type=str, nargs="+", default=["mobilenetv4", "repvit", "shvit"],
-                        choices=list(MODELS_CATALOG.keys()), help="Architectures to compare")
-    parser.add_argument("--epochs", type=int, default=20, help="Training epochs per model")
-    parser.add_argument("--batch_size", type=int, default=32, help="Batch size for training")
-    parser.add_argument("--lr", type=float, default=0.0001, help="Learning rate for AdamW")
-    parser.add_argument("--patience", type=int, default=5, help="Early stopping patience")
-    parser.add_argument("--max_samples", type=int, default=None, help="Sample limit per class for fast execution")
-    parser.add_argument("--output_dir", type=str, default="results", help="Directory for output results and plots")
-
+    parser.add_argument("--config", type=str, default=str(DEFAULT_CONFIG_PATH), help="YAML experiment config")
+    parser.add_argument("--data_dir", type=str, default=None, help="Override data.dataset_dir")
+    parser.add_argument("--models", type=str, nargs="+", default=None,
+                        choices=list(MODELS_CATALOG.keys()), help="Override training.models")
+    parser.add_argument("--epochs", type=int, default=None, help="Override training.epochs")
+    parser.add_argument("--batch_size", type=int, default=None, help="Override training.batch_size")
+    parser.add_argument("--lr", type=float, default=None, help="Override training.lr")
+    parser.add_argument("--patience", type=int, default=None, help="Override training.patience")
+    parser.add_argument("--treatment", type=str, default=None,
+                        choices=["t1_frozen", "t2_unfreeze_25", "t3_full"],
+                        help="Experimental treatment: t1_frozen (0%%), t2_unfreeze_25 (25%%), or t3_full (100%%)")
+    parser.add_argument("--seed", type=int, default=None, help="Seed (default: first of splits.seeds)")
+    parser.add_argument("--split", type=str, default="group", choices=["group", "legacy"],
+                        help="group: leak-free group CV from build_splits; legacy: old image-level 70/15/15")
+    parser.add_argument("--fold", type=str, default="all", help="Fold index or 'all' (group split only)")
+    parser.add_argument("--max_samples", type=int, default=None, help="Sample limit per class (smoke tests)")
+    parser.add_argument("--output_dir", type=str, default=None, help="Override output_dir")
     args = parser.parse_args()
 
-    output_dir = Path(args.output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
+    cfg = load_config(args.config, overrides={
+        "data.dataset_dir": args.data_dir,
+        "training.models": args.models,
+        "training.epochs": args.epochs,
+        "training.batch_size": args.batch_size,
+        "training.lr": args.lr,
+        "training.patience": args.patience,
+        "training.treatment": args.treatment,
+        "output_dir": args.output_dir,
+    })
+    seed = args.seed if args.seed is not None else int(cfg["splits"]["seeds"][0])
+    data_dir = Path(cfg["data"]["dataset_dir"])
+    out_root = resolve_path(cfg["output_dir"])
 
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     print(f"Using compute device: {device} ({torch.cuda.get_device_name(0) if device.type == 'cuda' else 'CPU'})")
+    print(f"Split: {args.split} | Seed: {seed} | Treatment: {cfg['training']['treatment']}")
 
-    # Load dataset paths & labels
-    paths, labels = load_dataset_filelist(Path(args.data_dir), max_samples_per_class=args.max_samples)
-    print(f"Total dataset samples: {len(paths)} ({np.sum(labels == 0)} Healthy, {np.sum(labels == 1)} Tumor)")
+    if args.split == "legacy":
+        run_experiment(_legacy_partitions(data_dir, args.max_samples, seed), cfg, seed, out_root, device)
+        return
 
-    # 70% Train, 15% Validation, 15% Test
-    train_idx, val_idx, test_idx = get_stratified_split(labels, 0.70, 0.15, 0.15, random_state=42)
-    print(f"Split sizes: Train={len(train_idx)}, Val={len(val_idx)}, Test={len(test_idx)}")
+    splits_path = splits_file_for_seed(resolve_path(cfg["splits"]["output_dir"]), seed)
+    if not splits_path.is_file():
+        raise SystemExit(f"Split file not found: {splits_path}\n"
+                         f"Build it first: python -m src.build_splits --config {args.config}")
+    with open(splits_path, "r", encoding="utf-8") as fh:
+        n_folds = int(json.load(fh)["meta"]["n_folds"])
+    fold_ids = range(n_folds) if args.fold == "all" else [int(args.fold)]
 
-    train_tf, val_test_tf = get_data_transforms(img_size=224)
-
-    train_ds = BrainTumorCTDataset([paths[i] for i in train_idx], labels[train_idx], transform=train_tf)
-    val_ds = BrainTumorCTDataset([paths[i] for i in val_idx], labels[val_idx], transform=val_test_tf)
-    test_ds = BrainTumorCTDataset([paths[i] for i in test_idx], labels[test_idx], transform=val_test_tf)
-
-    num_workers = 2 if sys.platform != "win32" else 0
-    train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=num_workers, pin_memory=True)
-    val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=num_workers, pin_memory=True)
-    test_loader = DataLoader(test_ds, batch_size=args.batch_size, shuffle=False, num_workers=num_workers, pin_memory=True)
-
-    comparison_results: Dict[str, Dict] = {}
-
-    for model_key in args.models:
-        ckpt_path = output_dir / "checkpoints" / f"best_{model_key}.pt"
-        res = train_and_evaluate_model(
-            model_key=model_key,
-            train_loader=train_loader,
-            val_loader=val_loader,
-            test_loader=test_loader,
-            num_classes=len(CLASS_NAMES),
-            epochs=args.epochs,
-            lr=args.lr,
-            patience=args.patience,
-            device=device,
-            save_ckpt_path=ckpt_path,
-            verbose=True,
-        )
-        comparison_results[model_key] = res
-
-    # Generate visual comparison plots
-    generate_comparison_plots(comparison_results, output_dir)
-
-    # Save summary JSON
-    summary_path = output_dir / "comparison_summary.json"
-    with open(summary_path, "w", encoding="utf-8") as f:
-        json.dump(comparison_results, f, indent=2, ensure_ascii=False)
-    print(f"\nExperiment complete! Summary saved to: {summary_path}")
-
-    # Print Final Academic Markdown Table
-    print("\n" + "=" * 95)
-    print("RESUMEN COMPARATIVO FINAL: DESEMPEÑO Y EFICIENCIA COMPUTACIONAL")
-    print("=" * 95)
-    header = (
-        f"{'Modelo':<16} | {'Params':<8} | {'Latencia':<10} | {'Throughput':<11} | "
-        f"{'Accuracy':<9} | {'Sensitivity':<11} | {'Specificity':<11} | {'F1-Score':<8} | {'AUC':<6}"
-    )
-    print(header)
-    print("-" * 95)
-    for res in comparison_results.values():
-        name = res["display_name"].split()[0]
-        params = f"{res['efficiency']['total_parameters']/1e6:.2f}M"
-        lat = f"{res['efficiency']['latency_ms']:.2f} ms"
-        fps = f"{res['efficiency']['throughput_fps']:.1f} FPS"
-        acc = f"{res['accuracy']*100:.2f}%"
-        sens = f"{res['sensitivity']*100:.2f}%"
-        spec = f"{res['specificity']*100:.2f}%"
-        f1 = f"{res['f1_score']:.4f}"
-        auc = f"{res['auc_roc']:.4f}"
-        print(f"{name:<16} | {params:<8} | {lat:<10} | {fps:<11} | {acc:<9} | {sens:<11} | {spec:<11} | {f1:<8} | {auc:<6}")
-    print("=" * 95)
+    for k in fold_ids:
+        print(f"\n{'#' * 70}\n# Fold {k + 1}/{n_folds} (seed {seed})\n{'#' * 70}")
+        fold = load_fold(splits_path, k, data_dir)
+        partitions = {name: _limit_per_class(*fold[name], args.max_samples) for name in ("train", "val", "test")}
+        run_dir = out_root / "group_cv" / f"seed{seed}" / cfg["training"]["treatment"] / f"fold{k}"
+        run_experiment(partitions, cfg, seed, run_dir, device)
 
 
 if __name__ == "__main__":
