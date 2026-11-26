@@ -269,9 +269,12 @@ def anova_table(runs: pd.DataFrame, models: Sequence[str], treatments: Sequence[
             y[:, i, j] = _series(runs, (m, t), metric).reindex(blocks).to_numpy()
     if np.isnan(y).any():
         raise ValueError(f"incomplete grid for the ANOVA ({metric})")
-    res = rm_anova_two_way(y)
+    # With a single treatment only the model effect is defined (one-way repeated measures).
+    effects = ("A", "B", "AB") if len(treatments) > 1 else ("A",)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        res = rm_anova_two_way(y)
     names = {"A": "model", "B": "treatment", "AB": "model x treatment"}
-    return pd.DataFrame([{"metric": metric, "effect": names[k], **res[k]} for k in ("A", "B", "AB")])
+    return pd.DataFrame([{"metric": metric, "effect": names[k], **res[k]} for k in effects])
 
 
 def friedman_tables(runs: pd.DataFrame, models: Sequence[str], treatments: Sequence[str],

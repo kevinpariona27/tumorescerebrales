@@ -89,6 +89,20 @@ class RepeatedMeasuresAnovaTest(unittest.TestCase):
         self.assertLessEqual(res["A"]["gg_epsilon"], 1.0 + 1e-9)
         self.assertGreaterEqual(res["A"]["p_gg"], res["A"]["p"])
 
+    def test_single_treatment_table_is_one_way_anova(self):
+        import pandas as pd
+        rng = np.random.default_rng(2)
+        rows = [{"model_key": m, "treatment": "t3_full", "seed": s, "fold": f,
+                 "f1_score": 0.9 + 0.01 * i + rng.normal(0, 0.002)}
+                for i, m in enumerate(("a", "b", "c")) for s in (1, 2) for f in range(5)]
+        table = st.anova_table(pd.DataFrame(rows), ["a", "b", "c"], ["t3_full"], "f1_score")
+        self.assertEqual(table.effect.tolist(), ["model"])
+        y = pd.DataFrame(rows).pivot_table(index=["seed", "fold"], columns="model_key", values="f1_score").to_numpy()
+        ss_model = y.shape[0] * ((y.mean(axis=0) - y.mean()) ** 2).sum()
+        ss_err = ((y - y.mean(axis=0) - y.mean(axis=1, keepdims=True) + y.mean()) ** 2).sum()
+        f = (ss_model / 2) / (ss_err / (2 * (y.shape[0] - 1)))
+        self.assertAlmostEqual(table.F.iloc[0], f)
+
 
 class ParetoAndBootstrapTest(unittest.TestCase):
     def test_pareto_front_minimizes_latency_and_maximizes_score(self):

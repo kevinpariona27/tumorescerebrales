@@ -202,7 +202,11 @@ Salidas en `results/clinical/`:
 .\.venv\Scripts\python.exe -m src.run_grid --mask_background --treatments t3_full --output_dir results/masked
 .\.venv\Scripts\python.exe -m src.compare_masking
 .\.venv\Scripts\python.exe -m src.shortcut_cam --masked_input --ckpt_dir results/masked_ckpt/group_cv/seed42/t3_full/fold0/checkpoints --output_dir results/clinical_masked
+.\.venv\Scripts\python.exe -m src.stats --results_dir results/masked/group_cv --output_dir results/masked/stats
+.\.venv\Scripts\python.exe -m src.clinical --results_dir results/masked/group_cv --output_dir results/masked/clinical
 ```
+
+Con un solo tratamiento, `src.stats` reporta solo el efecto del modelo (ANOVA de medidas repetidas de una vía). `src.clinical` guarda en caché `metadata.csv` dentro de su `--output_dir`.
 
 `src/compare_masking.py` aplica el t-test corregido de Nadeau-Bengio a la diferencia pareada (enmascarado − original), con Holm entre modelos. También reporta la sensibilidad por subgrupo de metadatos. El reporte queda en `results/masked/masking_report.md`.
 
