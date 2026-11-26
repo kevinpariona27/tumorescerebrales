@@ -196,6 +196,16 @@ Salidas en `results/clinical/`:
 - las tablas CSV: `summary`, `per_run`, `metadata_shortcut`, `subgroups`, `gradcam_summary`;
 - las figuras `reliability_t3.png` y `gradcam_examples.png`.
 
+**Reentrenamiento con la cabeza enmascarada.** Con `data.mask_background: true` (o `--mask_background`), todo lo que está fuera de la cabeza se pone en negro antes de cualquier transformación (`src/masking.py`). Se usan los mismos LR ajustados, así que el enmascarado es el único cambio entre condiciones.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.run_grid --mask_background --treatments t3_full --output_dir results/masked
+.\.venv\Scripts\python.exe -m src.compare_masking
+.\.venv\Scripts\python.exe -m src.shortcut_cam --masked_input --ckpt_dir results/masked_ckpt/group_cv/seed42/t3_full/fold0/checkpoints --output_dir results/clinical_masked
+```
+
+`src/compare_masking.py` aplica el t-test corregido de Nadeau-Bengio a la diferencia pareada (enmascarado − original), con Holm entre modelos. También reporta la sensibilidad por subgrupo de metadatos. El reporte queda en `results/masked/masking_report.md`.
+
 ---
 
 ## 3. Script Principal de Tesis: `src/train_comparison.py`

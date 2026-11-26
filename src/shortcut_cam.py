@@ -62,17 +62,23 @@ def _tensor(image: Image.Image, device: torch.device) -> torch.Tensor:
     return NORMALIZE(transforms.functional.to_tensor(image)).unsqueeze(0).to(device)
 
 
+def _load_resized(path: Path, img_size: int) -> Image.Image:
+    """Same decoding and resize as the training dataset."""
+    with Image.open(path) as raw:
+        return transforms.Resize((img_size, img_size))(raw.convert("RGB"))
+
+
 def analyse_model(model_key: str, ckpt: Path, paths: List[Path], labels: np.ndarray, img_size: int,
-                  device: torch.device) -> pd.DataFrame:
+                  device: torch.device, masked_input: bool = False) -> pd.DataFrame:
+    """``masked_input``: the model was trained on masked images, so CAM and ``p`` use the masked input."""
     model = timm.create_model(MODELS_CATALOG[model_key]["timm_id"], pretrained=False, num_classes=2)
     model.load_state_dict(torch.load(ckpt, map_location="cpu"))
     model = model.to(device).eval()
     rows = []
     for path, label in zip(paths, labels):
-        with Image.open(path) as raw:
-            image = raw.convert("RGB").resize((img_size, img_size), Image.BILINEAR)
+        image = _load_resized(path, img_size)
         mask = head_mask(np.asarray(image.convert("L")))
-        x = _tensor(image, device)
+        x = _tensor(apply_mask(image, mask) if masked_input else image, device)
         with torch.inference_mode():
             p = float(torch.softmax(model(x), dim=1)[0, 1])
             p_masked = float(torch.softmax(model(_tensor(apply_mask(image, mask), device)), dim=1)[0, 1])
@@ -83,7 +89,7 @@ def analyse_model(model_key: str, ckpt: Path, paths: List[Path], labels: np.ndar
 
 
 def overlay_figure(model_keys: List[str], ckpt_dir: Path, examples: List[Path], img_size: int,
-                   device: torch.device, out_path: Path) -> None:
+                   device: torch.device, out_path: Path, masked_input: bool = False) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -96,9 +102,10 @@ def overlay_figure(model_keys: List[str], ckpt_dir: Path, examples: List[Path], 
         net.load_state_dict(torch.load(ckpt_dir / f"best_{m}.pt", map_location="cpu"))
         models[m] = net.to(device).eval()
     for i, path in enumerate(examples):
-        with Image.open(path) as raw:
-            image = raw.convert("RGB").resize((img_size, img_size), Image.BILINEAR)
+        image = _load_resized(path, img_size)
         mask = head_mask(np.asarray(image.convert("L")))
+        if masked_input:
+            image = apply_mask(image, mask)
         axes[i, 0].imshow(image)
         axes[i, 0].contour(mask, levels=[0.5], colors="lime", linewidths=0.6)
         axes[i, 0].set_title(re.split(r"[\\/]", str(path))[-2], fontsize=7)
@@ -141,6 +148,10 @@ def main() -> None:
     parser.add_argument("--ckpt_dir", type=str, default="results/phase5/group_cv/seed42/t3_full/fold0/checkpoints")
     parser.add_argument("--models", nargs="+", default=["mobilenetv4", "repvit", "shvit"])
     parser.add_argument("--output_dir", type=str, default="results/clinical")
+    parser.add_argument("--metadata", type=str, default="results/clinical/metadata.csv",
+                        help="Written by src.clinical")
+    parser.add_argument("--masked_input", action="store_true",
+                        help="Checkpoints trained with data.mask_background: feed masked images")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
@@ -155,14 +166,14 @@ def main() -> None:
 
     frames = []
     for m in args.models:
-        df = analyse_model(m, ckpt_dir / f"best_{m}.pt", paths, labels, img_size, device)
+        df = analyse_model(m, ckpt_dir / f"best_{m}.pt", paths, labels, img_size, device, args.masked_input)
         metrics = compute_binary_test_metrics(df.label.to_numpy(), (df.p >= 0.5).astype(int), df.p.to_numpy())
         print(f"{m}: F1 {metrics['f1_score']:.4f} | CAM inside head {df.cam_inside_head.mean():.3f} "
               f"(head area {df.head_area_fraction.mean():.3f})", flush=True)
         frames.append(df)
     cams = pd.concat(frames, ignore_index=True)
     cams.to_csv(out_dir / "gradcam_per_image.csv", index=False)
-    meta = pd.read_csv(out_dir / "metadata.csv")
+    meta = pd.read_csv(resolve_path(args.metadata))
     summary = summarize(cams, meta)
     summary.to_csv(out_dir / "gradcam_summary.csv", index=False)
     print(summary.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
@@ -175,7 +186,8 @@ def main() -> None:
     picks = []
     for s, lab in (("512x512 png", 1), ("512x512 png", 0), ("640x640 jpg", 1), ("640x640 jpg", 0)):
         picks += list(first[(first.subgroup == s) & (first.label == lab)].path.head(2))
-    overlay_figure(args.models, ckpt_dir, [Path(p) for p in picks], img_size, device, out_dir / "gradcam_examples.png")
+    overlay_figure(args.models, ckpt_dir, [Path(p) for p in picks], img_size, device, out_dir / "gradcam_examples.png",
+                   args.masked_input)
     print(f"Wrote Grad-CAM outputs to {out_dir}")
 
 

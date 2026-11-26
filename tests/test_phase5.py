@@ -68,5 +68,23 @@ class MetadataTest(unittest.TestCase):
         self.assertFalse(any("label" in n or "Tumor" in n or "Healthy" in n for n in names))
 
 
+class MaskingComparisonTest(unittest.TestCase):
+    def test_paired_difference_is_masked_minus_unmasked_with_holm(self):
+        import pandas as pd
+        from src.compare_masking import paired_condition_tests
+
+        keys = [(s, f) for s in (1, 2) for f in range(3)]
+        un = pd.DataFrame([{"model_key": m, "seed": s, "fold": f, "f1_score": 0.98 + 0.001 * f}
+                           for m in ("a", "b") for s, f in keys])
+        ma = un.copy()
+        ma.loc[ma.model_key == "a", "f1_score"] -= 0.05 + 0.002 * ma.loc[ma.model_key == "a", "fold"]
+        res = paired_condition_tests(un, ma, ["f1_score"], n_train=3000, n_test=900).set_index("model_key")
+        self.assertLess(res.loc["a", "mean_diff"], -0.05)
+        self.assertEqual(res.loc["b", "mean_diff"], 0.0)
+        self.assertEqual(res.loc["b", "p"], 1.0)
+        self.assertGreaterEqual(res.loc["a", "p_holm"], res.loc["a", "p"])
+        self.assertEqual(int(res.loc["a", "n_pairs"]), 6)
+
+
 if __name__ == "__main__":
     unittest.main()
