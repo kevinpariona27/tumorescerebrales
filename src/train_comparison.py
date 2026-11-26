@@ -47,6 +47,7 @@ from src.dataset import (
     load_dataset_filelist,
 )
 from src.evaluate import compute_binary_test_metrics
+from src.masking import mask_background
 from src.reproducibility import make_generator, seed_worker, set_seed
 from src.splits import load_fold, splits_file_for_seed
 from src.treatments import apply_treatment, set_frozen_norm_eval
@@ -82,7 +83,7 @@ MODELS_CATALOG: Dict[str, Dict[str, str]] = {
 
 # Decoded images already resized to the network input size, shared by every
 # dataset instance of the process (folds, models and treatments of a grid).
-_RESIZED_IMAGE_CACHE: Dict[Tuple[str, int], Image.Image] = {}
+_RESIZED_IMAGE_CACHE: Dict[Tuple[str, int, bool], Image.Image] = {}
 
 
 class BrainTumorCTDataset(Dataset):
@@ -92,25 +93,32 @@ class BrainTumorCTDataset(Dataset):
     ``cache_size x cache_size`` once and kept in RAM. Every transform pipeline
     starts with the same ``Resize``, which is a no-op on an image of that size,
     so cached and uncached samples are identical; only disk I/O is saved.
+    With ``mask_background`` everything outside the head is set to black
+    before any transform (removes burned-in text and scanner-bed shortcuts).
     """
 
-    def __init__(self, paths: List[Path], labels: np.ndarray, transform=None, cache_size: Optional[int] = None):
+    def __init__(self, paths: List[Path], labels: np.ndarray, transform=None, cache_size: Optional[int] = None,
+                 mask_background: bool = False):
         self.paths = paths
         self.labels = labels
         self.transform = transform
         self.cache_size = cache_size
+        self.mask_background = mask_background
 
     def __len__(self) -> int:
         return len(self.paths)
 
     def _load(self, path: Path) -> Image.Image:
         if self.cache_size is None:
-            return Image.open(path).convert("RGB")
-        key = (str(path), self.cache_size)
+            image = Image.open(path).convert("RGB")
+            return mask_background(image) if self.mask_background else image
+        key = (str(path), self.cache_size, self.mask_background)
         image = _RESIZED_IMAGE_CACHE.get(key)
         if image is None:
             with Image.open(path) as raw:
                 image = transforms.Resize((self.cache_size, self.cache_size))(raw.convert("RGB"))
+            if self.mask_background:
+                image = mask_background(image)
             _RESIZED_IMAGE_CACHE[key] = image
         return image
 
@@ -522,12 +530,12 @@ def _legacy_partitions(data_dir: Path, max_samples: Optional[int], seed: int) ->
 
 
 def _build_loaders(partitions: Dict[str, Partition], img_size: int, batch_size: int,
-                   num_workers: int, seed: int) -> Dict[str, DataLoader]:
+                   num_workers: int, seed: int, mask_bg: bool = False) -> Dict[str, DataLoader]:
     train_tf, eval_tf = get_data_transforms(img_size=img_size)
     loaders = {}
     for name, (paths, labels) in partitions.items():
         ds = BrainTumorCTDataset(paths, labels, transform=train_tf if name == "train" else eval_tf,
-                                 cache_size=img_size)
+                                 cache_size=img_size, mask_background=mask_bg)
         loaders[name] = DataLoader(
             ds,
             batch_size=batch_size,
@@ -594,7 +602,7 @@ def run_experiment(partitions: Dict[str, Partition], cfg: Dict, seed: int,
             print(f"  [rerun] {model_key}: saved run used lr={saved.get('lr')}, selected lr={lr:.0e}")
         if loaders is None:
             loaders = _build_loaders(partitions, cfg["data"]["img_size"], tr_cfg["batch_size"],
-                                     tr_cfg["num_workers"], seed)
+                                     tr_cfg["num_workers"], seed, mask_bg=bool(cfg["data"].get("mask_background")))
         # Re-seed per model so each run is independent of model order.
         set_seed(seed, deterministic=tr_cfg.get("deterministic", True))
         res = train_and_evaluate_model(
@@ -614,6 +622,7 @@ def run_experiment(partitions: Dict[str, Partition], cfg: Dict, seed: int,
         )
         res["seed"] = seed
         res["fold"] = fold
+        res["mask_background"] = bool(cfg["data"].get("mask_background"))
         res["test_paths"] = [str(p) for p in partitions["test"][0]]
         with open(run_file, "w", encoding="utf-8") as fh:
             json.dump(res, fh, ensure_ascii=False)
@@ -649,10 +658,12 @@ def main():
     parser.add_argument("--fold", type=str, default="all", help="Fold index or 'all' (group split only)")
     parser.add_argument("--max_samples", type=int, default=None, help="Sample limit per class (smoke tests)")
     parser.add_argument("--output_dir", type=str, default=None, help="Override output_dir")
+    parser.add_argument("--mask_background", action="store_true", help="Black out everything outside the head")
     args = parser.parse_args()
 
     cfg = load_config(args.config, overrides={
         "data.dataset_dir": args.data_dir,
+        "data.mask_background": True if args.mask_background else None,
         "training.models": args.models,
         "training.epochs": args.epochs,
         "training.batch_size": args.batch_size,

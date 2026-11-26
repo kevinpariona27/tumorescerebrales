@@ -31,11 +31,14 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=None, help="Override training.epochs (smoke tests)")
     parser.add_argument("--max_samples", type=int, default=None, help="Per-class cap per partition (smoke tests)")
     parser.add_argument("--output_dir", type=str, default=None, help="Override output_dir")
+    parser.add_argument("--mask_background", action="store_true",
+                        help="Black out everything outside the head (removes burned-in text shortcuts)")
     parser.add_argument("--allow_default_lr", action="store_true",
                         help="Use training.lr when results/lr_selection.json is missing")
     args = parser.parse_args()
 
-    cfg = load_config(args.config, overrides={"training.epochs": args.epochs, "output_dir": args.output_dir})
+    cfg = load_config(args.config, overrides={"training.epochs": args.epochs, "output_dir": args.output_dir,
+                                                "data.mask_background": True if args.mask_background else None})
     tr_cfg = cfg["training"]
     seeds = args.seeds or [int(s) for s in cfg["splits"]["seeds"]]
     treatments = args.treatments or tr_cfg["treatments"]

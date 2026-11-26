@@ -36,6 +36,25 @@ class HeadMaskTest(unittest.TestCase):
         self.assertEqual(out[112, 60].tolist(), [120, 120, 120])
 
 
+class MaskedDatasetTest(unittest.TestCase):
+    def test_dataset_masks_background_and_caches_both_versions_separately(self):
+        import tempfile
+        from pathlib import Path
+        from src.train_comparison import BrainTumorCTDataset
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "slice.png"
+            Image.fromarray(_synthetic_slice()).save(path)
+            labels = np.array([1])
+            plain = BrainTumorCTDataset([path], labels, cache_size=224)[0][0]
+            masked = BrainTumorCTDataset([path], labels, cache_size=224, mask_background=True)[0][0]
+            plain_again = BrainTumorCTDataset([path], labels, cache_size=224)[0][0]
+        self.assertEqual(np.asarray(plain)[10, 20].tolist(), [255, 255, 255])
+        self.assertEqual(np.asarray(masked)[10, 20].tolist(), [0, 0, 0])
+        self.assertEqual(np.asarray(masked)[112, 60].tolist(), [120, 120, 120])
+        self.assertEqual(np.asarray(plain_again)[10, 20].tolist(), [255, 255, 255])
+
+
 class GradCamTest(unittest.TestCase):
     def test_cam_shape_range_and_fraction(self):
         torch.manual_seed(0)

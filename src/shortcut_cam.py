@@ -25,35 +25,16 @@ import timm
 import torch
 import torch.nn.functional as F
 from PIL import Image
-from scipy import ndimage
 from torchvision import transforms
 
 from src.clinical import metadata_subgroup, sens_spec
 from src.config import DEFAULT_CONFIG_PATH, load_config, resolve_path
 from src.evaluate import compute_binary_test_metrics
+from src.masking import apply_mask, head_mask
 from src.splits import load_fold, splits_file_for_seed
 from src.train_comparison import MODELS_CATALOG
 
 NORMALIZE = transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
-
-
-def head_mask(gray: np.ndarray, min_level: int = 20) -> np.ndarray:
-    """Largest bright connected component with holes filled (the head)."""
-    gray = np.asarray(gray, dtype=np.uint8)
-    fg = gray > min_level
-    fg = ndimage.binary_opening(fg, iterations=2)
-    labels, n = ndimage.label(fg)
-    if n == 0:
-        return np.ones_like(fg, dtype=bool)
-    sizes = ndimage.sum(fg, labels, index=range(1, n + 1))
-    largest = labels == (int(np.argmax(sizes)) + 1)
-    return ndimage.binary_fill_holes(largest)
-
-
-def apply_mask(image: Image.Image, mask: np.ndarray) -> Image.Image:
-    arr = np.asarray(image).copy()
-    arr[~mask] = 0
-    return Image.fromarray(arr)
 
 
 def grad_cam(model: torch.nn.Module, x: torch.Tensor, target: int) -> np.ndarray:

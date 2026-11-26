@@ -8,6 +8,7 @@ Objective: check whether the models are clinically usable and whether they rely 
 - S3 Operating points: sensitivity at fixed specificity (0.95, 0.98), with the threshold chosen out-of-fold (other folds of the same seed) so the evaluated fold never sets its own threshold; ROC-optimal values reported as descriptive.
 - S4 Shortcut via metadata: a classifier that sees only file metadata (size, format, colour mode) under the same group folds; model performance per metadata subgroup.
 - S5 Shortcut via image content: Grad-CAM on fold-0 T3 checkpoints (MobileNetV4, RepViT, SHViT), fraction of attention inside the head region, and the effect of blanking everything outside the head.
+- S7 User: "Sí, reentrenar T3" - retrain T3 with everything outside the head blacked out and compare with the unmasked grid.
 - S6 External validation needs a second CT dataset (not available locally): pending a user decision.
 
 Assumptions: validation probabilities were not stored by the grid, so temperature scaling is not fitted; the out-of-fold threshold replaces a validation threshold. Checkpoints are retrained deterministically for seed 42 fold 0 with each model's tuned T3 LR (results/phase5/).
@@ -16,6 +17,7 @@ Assumptions: validation probabilities were not stored by the grid, so temperatur
 - [x] T1 S2-S4 inline - `src/clinical.py` (calibration, operating points, metadata shortcut, subgroups) + tests.
 - [x] T2 S5 inline - fold-0 T3 checkpoints (background) + `src/shortcut_cam.py` (Grad-CAM, head mask, masked evaluation) + tests.
 - [x] T3 S1 inline - README section, report, commit.
+- [ ] T4 S7 inline - `data.mask_background` option (src/masking.py), masked T3 grid (3 seeds, all 5 models, same tuned LRs) in results/masked/, masked fold-0 checkpoints in results/masked_ckpt/, comparison vs unmasked.
 
 ## Log
 - L1 (2026-11-26) User: "Sí, Fase 5".
@@ -26,3 +28,4 @@ Assumptions: validation probabilities were not stored by the grid, so temperatur
 - L6 Grad-CAM (seed 42 fold 0): CAM mass inside head ~ head area (MNv4 0.39 vs 0.46), i.e. no concentration on the head. Blanking outside the head drops sensitivity 0.98 -> 0.90 for all three. Overlays: on 640x640 JPG tumor images MobileNetV4 and SHViT attend to the burned-in "Actual" date/time text in the top-right corner; RepViT attends to the lesion. The overlay text is also a privacy issue (scan dates).
 - L7 Reproducibility: the retrained fold-0 checkpoints reproduce the grid F1 exactly for MobileNetV4 (0.9805) and RepViT (0.9881) but not SHViT (0.9816 vs 0.9892): some SHViT op is not deterministic on CUDA. Open item.
 - L8 S6 external validation still pending a dataset.
+- L9 (2026-11-26) User: "Sí, reentrenar T3". The tuned unmasked LRs are reused so that masking is the only change between conditions. Masked grid launched in background (log results/logs/masked-t3-grid.log).

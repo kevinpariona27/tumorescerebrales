@@ -5,6 +5,10 @@ data:
   dataset_dir: "C:/Users/kevin/Downloads/Brain Tumor CT scan Images"
   class_names: [Healthy, Tumor]
   img_size: 224
+  # Black out everything outside the head before any transform. Phase 5 found
+  # burned-in scan date/time text acting as a shortcut; run_grid
+  # --mask_background enables it for a separate output_dir.
+  mask_background: false
 
 dedup:
   # 64-bit DCT perceptual hash. Images with Hamming distance <= threshold
