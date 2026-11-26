@@ -5,7 +5,8 @@
 #   .\scripts\run_phase2.ps1 -Seeds 42
 #   .\scripts\run_phase2.ps1 -Seeds 1337,2024
 param(
-    [int[]]$Seeds = @(42, 1337, 2024),
+    # Comma-separated so it also works with "powershell -File ... -Seeds 1337,2024".
+    [string]$Seeds = "42,1337,2024",
     [string]$FeatureCache = "notebooks/results/ct_features_cache.npz"
 )
 
@@ -15,8 +16,9 @@ Set-Location $root
 $python = Join-Path $root ".venv\Scripts\python.exe"
 $logDir = Join-Path $root "results\logs"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+$seedList = @($Seeds -split "," | ForEach-Object { [int]$_.Trim() })
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
-$seedText = ($Seeds -join "-")
+$seedText = ($seedList -join "-")
 $log = Join-Path $logDir "phase2-seeds$seedText-$stamp.log"
 $env:PYTHONUNBUFFERED = "1"
 
@@ -37,7 +39,7 @@ function Invoke-Step([string]$name, [string[]]$arguments) {
     Write-Host "=== $name done in $minutes min ===" -ForegroundColor Green
 }
 
-$seedArgs = @($Seeds | ForEach-Object { "$_" })
+$seedArgs = @($seedList | ForEach-Object { "$_" })
 Write-Host "Log: $log"
 # Prevent idle sleep for as long as this launcher runs (no power settings changed).
 Start-Process -WindowStyle Hidden -FilePath $python -ArgumentList @("scripts\keep_awake.py", "--pid", "$PID") | Out-Null
