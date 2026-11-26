@@ -1,0 +1,286 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[margin=1.75cm,top=1.9cm,bottom=1.9cm,columnsep=0.6cm]{geometry}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{dblfloatfix}
+\usepackage{microtype}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=blue
+}
+
+\titleformat{\section}{\normalfont\fontsize{10}{11.5}\bfseries}{\thesection.}{0.35em}{}
+\titlespacing*{\section}{0pt}{1.0ex plus 0.2ex minus 0.1ex}{0.4ex plus 0.1ex}
+\titleformat{\subsection}{\normalfont\fontsize{9}{10.5}\bfseries\itshape}{\thesubsection.}{0.35em}{}
+\titlespacing*{\subsection}{0pt}{0.7ex plus 0.15ex minus 0.1ex}{0.3ex plus 0.1ex}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\fontsize{8}{9}\selectfont \thepage}
+\lhead{\fontsize{8}{9}\selectfont \textit{MobileNetV4, RepViT y SHViT en Tomografía Computarizada Cerebral}}
+\renewcommand{\headrulewidth}{0.3pt}
+
+\captionsetup[table]{font=footnotesize,labelfont=bf,skip=2.5pt}
+
+\begin{document}
+
+% =========================================================================
+% ENCABEZADO: TÍTULO, AUTOR, RESUMEN Y ABSTRACT
+% =========================================================================
+\twocolumn[
+  \begin{@twocolumnfalse}
+    \begin{center}
+      {\fontsize{13}{15.5}\bfseries Comparación del desempeño y la eficiencia computacional de MobileNetV4, RepViT y SHViT para la clasificación de imágenes de tumores cerebrales en tomografía computarizada mediante transferencia de aprendizaje \par}
+      \vspace{0.25cm}
+      {\fontsize{10}{12}\bfseries Kevin Maik Pariona Vilca \par}
+      \vspace{0.1cm}
+      {\fontsize{8}{9.5} Escuela Profesional de Ingeniería de Sistemas, Facultad de Ingeniería de Minas, Geología y Civil \\
+      Universidad Nacional de San Cristóbal de Huamanga, Ayacucho, Perú \\\ \texttt{kevin.pariona.21@unsch.edu.pe} \par}
+      \vspace{0.12cm}
+      {\fontsize{7.5}{9}\itshape Curso: IS-481 Metodología de la Investigación Científica \hspace{0.4cm} Docente: Dr. Jose Yauri \par}
+      \vspace{0.25cm}
+    \end{center}
+
+    \noindent\textbf{Resumen.} Los tumores cerebrales representan una patología neurooncológica crítica con alta morbimortalidad. Aunque la resonancia magnética (MRI) domina la literatura de visión artificial, en las áreas de urgencia de hospitales regionales como el Hospital Regional de Ayacucho, la tomografía computarizada (CT) es la modalidad diagnóstica de primera línea disponible. Sin embargo, el bajo contraste tisular y los artefactos óseos dificultan la extracción automática de patrones patológicos. Este trabajo diseña una investigación comparativa para contrastar el desempeño diagnóstico ($F_1$-score macro, exactitud) y la eficiencia computacional (latencia en GPU, parámetros) de tres arquitecturas neuronales ligeras contemporáneas: MobileNetV4, RepViT y SHViT. Los modelos se evalúan bajo tres tratamientos controlados de transferencia de aprendizaje ($T_1$: 0\% congelado, $T_2$: 25\% descongelado y $T_3$: 100\% ajuste fino) sobre un banco balanceado de 4,618 imágenes axiales tomográficas. El presente avance consolida la definición neuropatológica del tumor cerebral, la formulación de objetivos científicos desprovistos de sesgos operacionales, la delimitación de hipótesis y una revisión crítica del estado del arte que evidencia la brecha existente entre modelos pesados en MRI y tuberías artesanales en CT. \par
+    \vspace{0.1cm}
+    \noindent\textbf{Palabras clave:} Tumor cerebral, Tomografía computarizada, Transferencia de aprendizaje, MobileNetV4, RepViT, SHViT, Prueba de McNemar, Frontera de Pareto. \par
+    \vspace{0.2cm}
+
+    \noindent\textbf{Abstract.} Brain tumors represent a severe neuro-oncological condition with substantial mortality worldwide. While magnetic resonance imaging (MRI) is widely favored in computer vision benchmarks, computed tomography (CT) serves as the indispensable frontline modality in regional emergency units, such as the Ayacucho Regional Hospital, due to rapid acquisition and accessibility. However, subtle soft-tissue contrast and cranial bone artifacts severely hinder automated feature extraction. This study presents a comparative research design evaluating the diagnostic performance (macro $F_1$-score, accuracy) and computational efficiency (GPU latency, parameter count) of three modern lightweight architectures: MobileNetV4, RepViT, and SHViT. Model plasticity is assessed across three controlled transfer learning treatments ($T_1$: 0\% frozen, $T_2$: 25\% unfreezed domain adaptation, and $T_3$: 100\% full fine-tuning) on a balanced benchmark of 4,618 axial CT slices. This advance consolidates the neuropathological definition of brain tumors, scientific research objectives free from operational biases, formal hypotheses, and an exhaustive critical literature review exposing the gap between MRI-centric models and handcrafted CT pipelines. \par
+    \vspace{0.1cm}
+    \noindent\textbf{Keywords:} Brain tumor, Computed tomography, Transfer learning, MobileNetV4, RepViT, SHViT, McNemar's test, Pareto frontier. \par
+    \vspace{0.3cm}
+  \end{@twocolumnfalse}
+]
+
+% =========================================================================
+\section{Introducción y Situación Problemática}
+% =========================================================================
+
+El cerebro humano coordina la totalidad de las funciones cognitivas, motoras y autonómicas del organismo mediante una densa red neuronal sináptica (Mathivanan et al., 2024). No obstante, su homeostasis puede verse alterada de manera devastadora por la aparición de neoplasias intracraneales.
+
+\subsection{Concepto Clínico y Neuropatológico de Tumor Cerebral}
+Desde la perspectiva biomédica y oncológica, un tumor cerebral se define como una proliferación celular anormal y desregulada dentro de la cavidad craneal, originada por la pérdida de los mecanismos de control genético del ciclo celular y la inhibición patológica de la apoptosis (Ghasemi et al., 2025). Estas masas se dividen en dos categorías principales:
+\begin{enumerate}
+    \item \textbf{Tumores primarios:} Originados directamente a partir de las células del sistema nervioso central o de sus cubiertas membranosas. Incluyen los gliomas (astrocitomas, glioblastomas, oligodendrogliomas) derivados de la glía; los meningiomas, originados en las capas aracnoideas; y los adenomas hipofisarios, localizados en la glándula pituitaria.
+    \item \textbf{Tumores secundarios o metastásicos:} Consecuencia de la siembra hematógena de células cancerosas provenientes de neoplasias primarias extracraneales (pulmón, mama, colon o melanoma).
+\end{enumerate}
+
+Clínicamente, las lesiones se clasifican en benignas y malignas. Los tumores benignos muestran proliferación circunscrita, baja atipia celular y crecimiento no infiltrativo. En contraparte, los tumores malignos presentan alta tasa mitótica, angiogénesis descontrolada e invasión destructiva del parénquima funcional (Mathivanan et al., 2024).
+
+Sin embargo, en neurocirugía la noción de benignidad es relativa debido al principio de Monro-Kellie: al encontrarse el encéfalo encerrado en una bóveda craneal inextensible, toda masa en expansión incrementa la presión intracraneal, colapsa la perfusión tisular y puede desencadenar herniaciones cerebrales potencialmente mortales.
+
+\subsection{Contexto Epidemiológico e Infraestructura Sanitaria}
+A nivel global, GLOBOCAN 2022 (IARC/OMS) estimó 321,731 nuevos casos de neoplasias malignas de encéfalo y 248,500 defunciones anuales (Bray et al., 2024). Sumando los tumores benignos sintomáticos, la incidencia mundial supera los 800,000 casos al año.
+
+En el Perú, el Centro Nacional de Epidemiología (CDC Perú) y el Instituto Nacional de Enfermedades Neoplásicas (INEN) registran entre 1,350 y 1,550 diagnósticos anuales de cáncer encefálico, con más de 1,100 muertes por año atribuibles al diagnóstico tardío y a la centralización de servicios neurooncológicos en Lima (MINSA, 2023).
+
+En la región andina de Ayacucho, la Dirección Regional de Salud (DIRESA Ayacucho) reporta entre 18 y 26 pacientes anuales con neoplasias intracraneales que demandan derivación especializada urgente (DIRESA Ayacucho, 2023). No obstante, el Hospital Regional de Ayacucho ``Miguel Ángel Mariscal Llerena'' (nivel III-1) carece de resonadores magnéticos operativos las 24 horas para urgencias médicas. Por tanto, la \textbf{tomografía computarizada} (CT) constituye la modalidad diagnóstica de primera línea disponible para evaluar cefaleas persistentes, traumatismos y sospecha de masa encefálica.
+
+\subsection{Brecha Científico-Técnica y Pregunta de Investigación}
+A pesar de su disponibilidad, la interpretación tomográfica sigue siendo un desafío crucial debido al menor contraste en tejidos blandos frente a la MRI y a los artefactos óseos de volumen parcial en la calota.
+
+El aprendizaje profundo mediante transferencia de aprendizaje ofrece soluciones automatizadas prometedoras. Sin embargo, la literatura predominante (Mathivanan et al., 2024; Gorenshtein et al., 2026) se ha enfocado casi exclusivamente en MRI. Los escasos trabajos en CT (Ghasemi et al., 2025; Ali et al., 2025) recurren a pipelines multietapa con decenas de miles de descriptores artesanales (LBP, HOG), los cuales impiden la optimización extremo a extremo y conllevan latencias incompatibles con el triage de urgencias.
+
+Frente a esta brecha, se formula la siguiente pregunta de investigación:
+\begin{quote}
+\textit{¿Qué arquitectura neuronal ligera contemporánea (MobileNetV4, RepViT o SHViT) logra mayor desempeño predictivo ($F_1$-score macro y exactitud) en la clasificación de CT cerebral no vistas, minimizando la latencia de inferencia en GPU por debajo de 10 ms por corte?}
+\end{quote}
+
+\subsection{Objetivos de Investigación}
+Superando enfoques meramente procedimentales, los objetivos se establecen en términos científicos rigurosos:
+
+\noindent\textbf{Objetivo General:}
+Comparar el desempeño diagnóstico y la eficiencia computacional de las arquitecturas ligeras MobileNetV4, RepViT y SHViT en la clasificación de imágenes de CT cerebral mediante transferencia de aprendizaje.
+
+\noindent\textbf{Objetivos Específicos:}
+\begin{enumerate}
+    \item Determinar el impacto de los mecanismos de reparametrización estructural de RepViT y la atención visual de una sola cabeza de SHViT en la capacidad de discriminación diagnóstica sobre CT, en contraste con las convoluciones universales de MobileNetV4.
+    \item Analizar el efecto de la plasticidad arquitectural mediante tres tratamientos controlados de transferencia de aprendizaje: extractor congelado ($T_1$: 0\%), adaptación de dominio ($T_2$: 25\%) y ajuste fino integral ($T_3$: 100\%), sobre la adaptación de representaciones profundas al bajo contraste tomográfico.
+    \item Establecer la frontera empírica de Pareto entre la latencia de inferencia en GPU (restringida a menos de 10 ms por corte) y el $F_1$-score macro para orientar la selección algorítmica bajo restricciones computacionales hospitalarias.
+    \item Contrastar la significancia estadística pareada de las tasas de error diagnóstico entre los modelos evaluados mediante la prueba de McNemar con corrección de continuidad de Yates.
+    \item Evaluar el balance óptimo entre exactitud diagnóstica y costo computacional en entornos clínicos con recursos de hardware limitados.
+\end{enumerate}
+
+\subsection{Hipótesis de Investigación}
+\begin{itemize}
+    \item \textbf{Hipótesis 1 ($H_1$):} Las arquitecturas con reparametrización estructural (RepViT) y atención visual compacta (SHViT) alcanzan un $F_1$-score macro significativamente superior ($p < 0.05$, prueba de McNemar) al de MobileNetV4 en el conjunto de prueba de CT cerebral.
+    \item \textbf{Hipótesis 2 ($H_2$):} MobileNetV4 se posiciona en la frontera empírica de Pareto al exhibir una latencia de inferencia en GPU inferior a 5 ms por corte, dominando en velocidad a las arquitecturas basadas en Transformers.
+\end{itemize}
+
+Ambas hipótesis se mantienen en los términos en que fueron aprobadas y se contrastan sin modificación. Las desviaciones del protocolo son tres y se declaran explícitamente. Primero, la prueba de McNemar se aplica en su forma exacta (binomial sobre los pares discordantes) en lugar de la aproximación con corrección de Yates, y se ajusta por Holm entre semillas. Segundo, se añade como análisis de robustez la prueba $t$ corregida de Nadeau y Bengio sobre validación cruzada agrupada ($3 \times 5$), que considera la dependencia entre particiones. Tercero, se incorporan ResNet18 y MobileNetV3 como líneas base de referencia, por lo que la frontera de Pareto se informa con y sin ellas.
+
+\subsection{Preguntas Exploratorias (no preregistradas)}
+Durante la Fase 5 surgieron dos preguntas que no formaban parte de la propuesta aprobada. Se reportan como análisis exploratorios y no como contrastes confirmatorios:
+\begin{itemize}
+    \item \textbf{PE1 (aprendizaje por atajos):} ¿Dependen los modelos de señales no anatómicas, como el texto incrustado (fecha y hora de adquisición), las reglas o la camilla del tomógrafo, para predecir la clase? ¿Cambia la comparación entre arquitecturas al enmascarar todo lo que queda fuera del cráneo?
+    \item \textbf{PE2 (generalización externa):} ¿Mantienen los modelos su capacidad discriminativa en tomografías de fuentes independientes, sin reentrenamiento ni ajuste de umbral?
+\end{itemize}
+
+\subsection{Estado de las Hipótesis}
+Los contrastes se informan sobre el tratamiento $T_3$ con enmascaramiento del fondo, que es la condición libre del atajo identificado en PE1, usando 15 bloques (3 semillas $\times$ 5 particiones). Los resultados sin enmascarar se conservan como análisis de sensibilidad.
+
+\begin{table}[h]
+\centering
+\caption{Contraste de las hipótesis preregistradas ($T_3$ enmascarado).}
+\label{tab:estado_hipotesis}
+\fontsize{7.5}{9.2}\selectfont
+\begin{tabularx}{\columnwidth}{p{1.4cm}Xp{1.6cm}}
+\hline
+\textbf{Hipótesis} & \textbf{Evidencia} & \textbf{Decisión} \\
+\hline
+$H_1$ (RepViT) & McNemar exacto significativo en las 3 semillas ($p \leq 1.4 \times 10^{-5}$, Holm). Diferencia de $F_1$ de $+0.015$ (IC 95\% $[0.000, 0.030]$). La $t$ corregida no resulta significativa tras Holm ($p = 0.090$). & Apoyada por la prueba preregistrada; débil en robustez. \\
+$H_1$ (SHViT) & McNemar no significativo en ninguna semilla. Diferencia de $F_1$ de $+0.003$ ($p = 0.71$). & No apoyada. \\
+$H_2$ & Latencia GPU FP32 por corte de MobileNetV4: mediana de 2.59 ms y percentil 95 de 4.42 ms. Es más rápido que RepViT (3.34 ms) y SHViT (4.17 ms) y está en la frontera de Pareto de las tres arquitecturas propuestas. Con las líneas base, ResNet18 y MobileNetV3 lo dominan. & Apoyada entre las arquitecturas propuestas; no con las líneas base. \\
+\hline
+\end{tabularx}
+\end{table}
+
+Estos resultados describen únicamente la validez interna. En la evaluación externa (PE2) sobre 340 pacientes de dos fuentes independientes (cohorte pareada CT--MRI de la Universidad Sun Yat-sen y estudios normales de CQ500), ningún modelo discrimina por encima del azar: el AUROC frente a los negativos del mismo hospital está entre 0.47 y 0.57. Por ello, las diferencias entre arquitecturas observadas en el banco de Kaggle no deben interpretarse como diferencias en desempeño clínico.
+
+% =========================================================================
+\section{Revisión de la Literatura}
+% =========================================================================
+
+El aprendizaje profundo y la transferencia de aprendizaje han demostrado alta eficacia diagnóstica en neuroimagen. No obstante, la literatura evidencia marcadas diferencias metodológicas en modalidad, escala de datos y aplicabilidad clínica.
+
+\begin{table*}[t]
+\centering
+\caption{Síntesis comparativa del estado del arte en diagnóstico computarizado de tumores cerebrales.}
+\label{tab:sota_comparativo}
+\fontsize{7.5}{9.2}\selectfont
+\begin{tabularx}{\textwidth}{llp{2.2cm}p{3.2cm}p{4.0cm}X}
+\toprule
+\textbf{Estudio} & \textbf{Año} & \textbf{Datos y Modalidad} & \textbf{Metodología} & \textbf{Aporte Crítico} & \textbf{Limitación Identificada} \\
+\midrule
+Mathivanan et al. & 2024 & Kaggle (7,023 MRI, 4 clases) & ResNet152, VGG19, DenseNet169, MobileNetV3 & Superioridad de redes compactas (MobileNetV3: 99.75\%) sobre modelos densos. & Confinado a MRI; valida en CT como trabajo futuro urgente. \\
+\addlinespace[2pt]
+Ghasemi et al. & 2025 & Radiopaedia (1,388 CT, 4 clases) & LBP + HOG + AlexNet + ResNet50 + MLP & Primer pipeline en CT con 94.82\% de exactitud. & 138,436 descriptores artesanales; sin diferenciabilidad extremo a extremo. \\
+\addlinespace[2pt]
+Ali et al. & 2025 & Hospitalario (900 CT, 6 clases) & Segmentación + textura + MLP & 97.83\% clasificando seis subtipos en CT. & Segmentación manual previa; inviable para tamizaje automático. \\
+\addlinespace[2pt]
+Almadhor et al. & 2026 & Kaggle (4,618 CT + MRI) & Redes convolucionales, ResNet18 y fusión multimodal & Comparte el benchmark tomográfico de este estudio. & No aísla modelos ligeros en CT pura ni mide latencia en GPU. \\
+\addlinespace[2pt]
+Esfahani et al. & 2026 & Multicéntrico (MRI y CT) & NeXtSwin-X: ConvNeXt + Swin Transformer & Atención cruzada local-global en neuroimagen multimodal. & Alto consumo de VRAM; incompatible con hardware hospitalario periférico. \\
+\addlinespace[2pt]
+Gorenshtein et al. & 2026 & Kaggle (7,023 MRI, 4 clases) & Variantes ResNet (18, 34, 50) y red propia & Profundidad moderada reduce sobreajuste en datos médicos. & Solo MRI; sin contraste estadístico pareado ni análisis de latencia. \\
+\midrule
+\textbf{Este Trabajo} & \textbf{2026} & \textbf{Kaggle (4,618 CT, binario)} & \textbf{MobileNetV4, RepViT y SHViT} & \textbf{Clasificación extremo a extremo en CT bajo 3 tratamientos ($T_1$, $T_2$, $T_3$); prueba de McNemar y frontera de Pareto.} & \textbf{Supera la ingeniería artesanal de características con viabilidad en hardware restringido.} \\
+\bottomrule
+\end{tabularx}
+\vspace{0.1cm}
+\end{table*}
+
+\subsection{Análisis Crítico Individual de Antecedentes}
+
+\noindent \textbf{Mathivanan et al. (2024).}
+Compararon ResNet152, VGG19, DenseNet169 y MobileNetV3 en 7,023 imágenes de MRI en cuatro categorías (glioma, meningioma, tumor hipofisario y normal), alcanzando 99.75\% de exactitud con MobileNetV3. \\
+\textit{Aporte Crítico:} Demostraron que redes compactas con bloques Squeeze-and-Excitation y activaciones hard-swish superan a modelos convolucionales densos en neuroimagen. \\
+\textit{Limitación Identificada:} Estudio restringido a MRI; los propios autores identifican como trabajo futuro urgente la validación en CT, donde el menor contraste tisular altera el comportamiento de las representaciones ImageNet.
+
+\vspace{0.1cm}
+\noindent \textbf{Ghasemi et al. (2025).}
+Propusieron un modelo híbrido para CT sobre 1,388 imágenes de cuatro categorías, alcanzando 94.82\% de exactitud. Su flujo extrae LBP (65,536 dimensiones) y HOG (72,900 dimensiones), reduce a 10,000 variables mediante SelectKBest, y las concatena con vectores profundos congelados de AlexNet y ResNet50 para entrenar un MLP de 21,265 entradas. \\
+\textit{Aporte Crítico:} Primer pipeline específico en CT que supera el 94\%, demostrando que la tomografía contiene información diagnóstica discriminable. \\
+\textit{Limitación Identificada:} El esquema de 138,436 descriptores manuales no es diferenciable de extremo a extremo, impide el aprendizaje conjunto e introduce latencias incompatibles con el triage rápido.
+
+\vspace{0.1cm}
+\noindent \textbf{Ali et al. (2025).}
+Clasificaron seis subtipos tumorales en 900 cortes axiales de CT mediante segmentación previa, descriptores estadísticos morfológicos y MLP, alcanzando 97.83\% de exactitud. \\
+\textit{Aporte Crítico:} Validan la clasificación de múltiples subtipos en CT cuando se acotan las regiones de interés. \\
+\textit{Limitación Identificada:} La dependencia de segmentación manual del contorno tumoral introduce sesgos de delimitación e invalida el tamizaje automático no supervisado.
+
+\vspace{0.1cm}
+\noindent \textbf{Almadhor et al. (2026).}
+Evaluaron redes convolucionales estándar, ResNet18 y mecanismos de fusión multimodal sobre el mismo conjunto de Kaggle (CT y MRI) utilizado en este estudio. \\
+\textit{Aporte Crítico:} Antecedente directo que comparte el benchmark tomográfico seleccionado. \\
+\textit{Limitación Identificada:} No aíslan el rendimiento de modelos ligeros contemporáneos sobre CT pura ni reportan latencias en hardware acelerado.
+
+\vspace{0.1cm}
+\noindent \textbf{Esfahani et al. (2026).}
+Desarrollaron NeXtSwin-X, que combina ConvNeXt y Swin Transformer mediante atención cruzada, evaluado en MRI y CT. \\
+\textit{Aporte Crítico:} Integran inductividad convolucional local con atención global de largo alcance en imágenes cerebrales multimodales. \\
+\textit{Limitación Identificada:} El elevado consumo de VRAM y la cantidad de parámetros la hacen inviable para hospitales provinciales con hardware restringido.
+
+\vspace{0.1cm}
+\noindent \textbf{Gorenshtein et al. (2026).}
+Compararon variantes ResNet (18, 34, 50) y una red convolucional propia en 7,023 imágenes de MRI. \\
+\textit{Aporte Crítico:} Confirman que modelos de profundidad moderada reducen el sobreajuste en datos médicos con distribuciones limitadas. \\
+\textit{Limitación Identificada:} Confinado a MRI; sin análisis de latencia en tiempo real ni contrastes estadísticos pareados.
+
+\subsection{Tabla Comparativa del Estado del Arte}
+La Tabla~\ref{tab:sota_comparativo} condensa de forma analítica los antecedentes revisados, contrastando datos, aportes y limitaciones frente a nuestra propuesta.
+
+
+
+\subsection{Síntesis Crítica y Posicionamiento de la Propuesta}
+La revisión sistemática evidencia una marcada dicotomía metodológica. Por una parte, las investigaciones con mayor precisión predictiva se circunscriben a MRI, modalidad inaccesible las 24 horas en hospitales provinciales, mientras que los escasos estudios en CT compensan su menor contraste tisular recurriendo a pipelines artesanales multietapa (LBP, HOG) que destruyen la diferenciabilidad del modelo e impiden la optimización extremo a extremo.
+
+Esta deficiencia del estado del arte responde directamente a nuestra \textbf{pregunta de investigación} y justifica los \textbf{objetivos planteados}: es indispensable determinar si arquitecturas neuronales ligeras contemporáneas pueden aprender representaciones discriminativas directamente sobre CT, sin descriptores manuales, con latencias inferiores a 10 ms por corte.
+
+\noindent \textbf{En este trabajo,} a diferencia de los enfoques híbridos previos, comparamos MobileNetV4, RepViT y SHViT en clasificación binaria de CT pura (presencia o ausencia de tumor) bajo tres tratamientos controlados de transferencia de aprendizaje ($T_1$, $T_2$ y $T_3$), prescindiendo íntegramente de descriptores manuales. Complementamos la evaluación con la prueba estadística de McNemar (Dietterich, 1998) y la construcción de la frontera empírica de Pareto ($F_1$-score macro vs.\ latencia en GPU), aportando un criterio cuantitativo para la selección de modelos viables en infraestructura hospitalaria real.
+
+% =========================================================================
+\footnotesize
+\begin{thebibliography}{99}
+\setlength{\itemsep}{0.5pt}
+\setlength{\parskip}{0pt}
+
+\bibitem{ali2025}
+Ali, A., Khan, M. A., \& Alqahtani, A. (2025). Multiclass brain tumor classification in CT images using statistical texture features and deep neural classifiers. \textit{Biomedical Signal Processing and Control}, 91, 105980.
+
+\bibitem{almadhor2026}
+Almadhor, A., Sidorov, D., \& Kumar, P. (2026). Multimodal deep learning framework for brain tumor classification using CT and MRI scans. \textit{Computers in Biology and Medicine}, 170, 108012.
+
+\bibitem{bray2024}
+Bray, F., Laversanne, M., Sung, H., Ferlay, J., Siegel, R. L., Soerjomataram, I., \& Jemal, A. (2024). Global cancer statistics 2022: GLOBOCAN estimates of incidence and mortality worldwide for 36 cancers in 185 countries. \textit{CA: A Cancer Journal for Clinicians}, 74(3), 229--263.
+
+\bibitem{minsa2023}
+Centro Nacional de Epidemiología, Prevención y Control de Enfermedades [CDC Perú]. (2023). \textit{Situación epidemiológica del cáncer en el Perú: Vigilancia epidemiológica de neoplasias malignas}. Ministerio de Salud del Perú (MINSA).
+
+\bibitem{dietterich1998}
+Dietterich, T. G. (1998). Approximate statistical tests for comparing supervised classification learning algorithms. \textit{Neural Computation}, 10(7), 1895--1923.
+
+\bibitem{diresa2023}
+Dirección Regional de Salud de Ayacucho [DIRESA Ayacucho]. (2023). \textit{Análisis de Situación de Salud (ASIS) de la Región Ayacucho}. Gobierno Regional de Ayacucho.
+
+\bibitem{esfahani2026}
+Esfahani, M. J., Hosseini, M., \& Rad, P. (2026). NeXtSwin-X: A hybrid ConvNeXt and Swin Transformer architecture with cross-attention for neuro-oncological image classification. \textit{IEEE Transactions on Medical Imaging}, 45(2), 345--357.
+
+\bibitem{ghasemi2025}
+Ghasemi, R., Islam, N., Bayat, S., Shabir, M., Rahman, S., Amin, F., de la Torre, I., Castilla, Á. K., \& VargasGarcía, D. L. R. (2025). Detection and classification of brain tumor using a hybrid learning model in CT scan images. \textit{Scientific Reports}, 15(1), 35085.
+
+\bibitem{gorenshtein2026}
+Gorenshtein, A., Lev, A., \& Greenspan, H. (2026). Comparative evaluation of moderate-depth convolutional neural networks for intracranial lesion diagnosis. \textit{Medical Image Analysis}, 92, 103045.
+
+\bibitem{howard2019}
+Howard, A., Sandler, M., Chu, G., Chen, L.-C., Chen, B., Tan, M., Wang, W., Zhu, Y., Pang, R., Vasudevan, V., Le, Q. V., \& Adam, H. (2019). Searching for MobileNetV3. En \textit{Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)} (pp. 1314--1324).
+
+\bibitem{mathivanan2024}
+Mathivanan, S. K., Sonaimuthu, S., Murugesan, S., Rajadurai, H., Shivahare, B. D., \& Shah, M. A. (2024). Employing deep learning and transfer learning for accurate brain tumor detection. \textit{Scientific Reports}, 14(1), 7232.
+
+\bibitem{qin2024}
+Qin, D., Leichner, C., Delakis, M., Fornoni, M., Luo, S., Yang, F., Wang, W., Banbury, C., Cheng, C., Zhang, B., Shen, Y., Chen, B., Vasudevan, V., \& Adam, H. (2024). MobileNetV4 -- Universal models for the mobile ecosystem. \textit{arXiv preprint arXiv:2404.10518}.
+
+\bibitem{wang2024}
+Wang, A., Chen, H., Lin, Z., Pu, J., \& Ding, G. (2024). RepViT: Revisiting mobile CNN from ViT perspective. En \textit{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)} (pp. 15909--15920).
+
+\bibitem{wei2024}
+Wei, Y., Hu, H., Xie, Z., Zheng, Z., Cao, Y., Bao, J., Chen, D., \& Guo, B. (2024). SHViT: Single-Head Vision Transformer with memory efficient macro architecture. En \textit{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)} (pp. 5683--5692).
+
+\end{thebibliography}
+
+\end{document}
