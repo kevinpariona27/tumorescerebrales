@@ -38,6 +38,8 @@ function Invoke-Step([string]$name, [string[]]$arguments) {
 
 $seedArgs = @($Seeds | ForEach-Object { "$_" })
 Write-Host "Log: $log"
+# Prevent idle sleep for as long as this launcher runs (no power settings changed).
+Start-Process -WindowStyle Hidden -FilePath $python -ArgumentList @("scripts\keep_awake.py", "--pid", "$PID") | Out-Null
 Invoke-Step "LR tuning" @("-m", "src.tune_lr")
 Invoke-Step "CNN grid seeds $seedText" (@("-m", "src.run_grid", "--seeds") + $seedArgs)
 Invoke-Step "Hybrid baseline seeds $seedText" (@("src/train_hybrid.py", "--splits_seed") + $seedArgs + @("--cache_file", $FeatureCache))
