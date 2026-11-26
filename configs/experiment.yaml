@@ -31,9 +31,11 @@ training:
   # Reference CNNs trained under the same protocol (src.run_grid includes them).
   # efficientnet_b0 is also available in MODELS_CATALOG.
   baselines: [mobilenetv3, resnet18]
-  # treatment: single-run default; treatments: the full grid (src.run_grid).
+  # treatment: single-run default; treatments: the fine-tuning grid (src.run_grid).
+  # T1 is a converged linear probe on frozen features (src.linear_probe), not
+  # an SGD run: with SGD the probe hit the 20-epoch cap and the LR grid edge.
   treatment: t3_full
-  treatments: [t1_frozen, t2_unfreeze_25, t3_full]
+  treatments: [t2_unfreeze_25, t3_full]
   epochs: 20
   batch_size: 32
   lr: 0.0001
@@ -53,5 +55,13 @@ tuning:
     t1_frozen: [0.0001, 0.0003, 0.001, 0.003, 0.01]
   epochs: 20
   output_file: results/lr_selection.json
+
+# T1 (src.linear_probe): L2 logistic regression on frozen pooled features,
+# C chosen on each fold's validation partition.
+linear_probe:
+  c_grid: [0.0001, 0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100]
+  max_iter: 5000
+  batch_size: 64
+  feature_dir: results/features
 
 output_dir: results

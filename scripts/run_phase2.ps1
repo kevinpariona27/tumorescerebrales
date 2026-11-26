@@ -1,4 +1,5 @@
-# Phase 2 launcher: LR tuning (once) -> CNN grid -> hybrid baseline -> aggregation.
+# Phase 2 launcher: LR tuning (once) -> T2/T3 CNN grid -> T1 linear probe
+# -> hybrid baseline -> aggregation.
 # Every step resumes: rerunning skips finished trials and runs.
 #
 #   .\scripts\run_phase2.ps1 -Seeds 42
@@ -42,6 +43,7 @@ Write-Host "Log: $log"
 Start-Process -WindowStyle Hidden -FilePath $python -ArgumentList @("scripts\keep_awake.py", "--pid", "$PID") | Out-Null
 Invoke-Step "LR tuning" @("-m", "src.tune_lr")
 Invoke-Step "CNN grid seeds $seedText" (@("-m", "src.run_grid", "--seeds") + $seedArgs)
+Invoke-Step "T1 linear probe seeds $seedText" (@("-m", "src.linear_probe", "--seeds") + $seedArgs)
 Invoke-Step "Hybrid baseline seeds $seedText" (@("src/train_hybrid.py", "--splits_seed") + $seedArgs + @("--cache_file", $FeatureCache))
 Invoke-Step "Aggregate" @("-m", "src.aggregate")
 Write-Host "`nPhase 2 finished for seeds $seedText. Tables: results/group_cv/summary.csv" -ForegroundColor Green

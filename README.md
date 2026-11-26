@@ -92,7 +92,11 @@ Salidas en `splits/` (versionadas):
 Diseño: (3 modelos + 2 baselines CNN) × 3 tratamientos × 5 folds × 3 semillas. Cada corrida usa las particiones por grupos de la Fase 1.
 
 - **Tratamientos sobre bloques reales** (`src/treatments.py`). Las capas se agrupan con el `group_matcher` fino de timm (stem, cada bloque y la conv final); RepViT usa un respaldo por etapa/bloque.
-  - **T1:** solo se entrena `get_classifier()` (linear probe). Las BatchNorm congeladas quedan en modo `eval`, así no actualizan sus estadísticas.
+  - **T1:** linear probe **convergido** sobre las características congeladas (`src/linear_probe.py`):
+    - Se extraen una vez por modelo las características agregadas (pooling) previas a los logits, en modo `eval` y sin aumento de datos.
+    - Se estandarizan con estadísticas de train y se entrena una regresión logística L2 (lbfgs) hasta converger.
+    - `C` se elige entre 1e-4 y 100 sobre la validación de cada fold.
+    - Reemplaza al probe por SGD, que chocaba con el tope de 20 épocas y con el borde de la grilla de LR (1e-2) en la mayoría de los modelos.
   - **T2:** se entrenan el último 25% de los grupos del backbone más el clasificador.
   - **T3:** se entrena todo.
 - **Learning rate por modelo × tratamiento** (`src/tune_lr.py`). Se prueba la grilla {1e-4, 3e-4, 1e-3} sobre la **validación** del fold 0 (semilla 42) y gana el mayor F1 macro (en empate, la menor pérdida). El test nunca se usa para elegir.
