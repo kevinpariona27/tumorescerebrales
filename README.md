@@ -167,6 +167,35 @@ Salidas en `results/stats/`:
 - las tablas CSV: `anova`, `friedman_ranks`, `nemenyi_pairs`, `corrected_ttests`, `mcnemar_folds`, `mcnemar_seeds`, `summary_ci`, `pareto`;
 - las figuras `pareto_t3.png` y `friedman_ranks_<métrica>.png`.
 
+### 2.6. Valor clínico y detección de atajos (Fase 5)
+
+`src/clinical.py` trabaja sobre las probabilidades guardadas por la grilla, sin reentrenar:
+
+- **Calibración:** ECE (15 bins), Brier y diagrama de confiabilidad de T3.
+- **Puntos de operación:**
+  - Sensibilidad con especificidad fija (0.95 y 0.98).
+  - El umbral de cada fold se elige con las predicciones de los **otros** folds de la misma semilla (*out-of-fold*), así que el fold evaluado nunca fija su propio umbral.
+  - Los valores `roc`, calculados sobre el propio fold, son optimistas y se reportan solo como referencia.
+  - La grilla no guardó probabilidades de validación, por lo que no se ajusta temperature scaling.
+- **Atajo por metadatos:**
+  - Un random forest que solo ve tamaño, formato y modo de color, entrenado con los mismos folds por grupos.
+  - Además, se reporta el desempeño de cada modelo por subgrupo de metadatos (por ejemplo, `512x512 png` contra `640x640 jpg`).
+
+`src/shortcut_cam.py` usa los checkpoints T3 del fold 0 (semilla 42), reentrenados de forma determinista en `results/phase5/`:
+
+- **Grad-CAM** sobre el último mapa espacial: fracción de la atención que cae dentro de la máscara de la cabeza (la componente conexa más grande, con huecos rellenos), comparada con el área que ocupa la cabeza.
+- **Enmascarado del fondo:** se reevalúa con todo lo que está fuera de la cabeza en negro (texto incrustado, reglas, camilla). Si la sensibilidad cae, el modelo usaba esas pistas.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.clinical
+.\.venv\Scripts\python.exe -m src.shortcut_cam
+```
+
+Salidas en `results/clinical/`:
+- `clinical_report.md`;
+- las tablas CSV: `summary`, `per_run`, `metadata_shortcut`, `subgroups`, `gradcam_summary`;
+- las figuras `reliability_t3.png` y `gradcam_examples.png`.
+
 ---
 
 ## 3. Script Principal de Tesis: `src/train_comparison.py`
