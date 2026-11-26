@@ -139,6 +139,34 @@ Diseño: (3 modelos + 2 baselines CNN) × 3 tratamientos × 5 folds × 3 semilla
 
 Salidas en `results/efficiency/`: `benchmark.json` (entorno, versiones y resultados), `benchmark.csv` y los modelos en `onnx/`.
 
+### 2.5. Análisis estadístico (Fase 4)
+
+`src/stats.py` lee las corridas de `results/group_cv/` y el benchmark, y analiza el F1 macro y la sensibilidad. Los bloques son las 15 combinaciones semilla × fold.
+
+- **ANOVA de dos vías de medidas repetidas** (modelo × tratamiento): reporta eta² parcial y p corregido por Greenhouse-Geisser.
+- **Friedman + Nemenyi** por tratamiento: rangos promedio, diferencia crítica (CD) y p por pares.
+- **t-test corregido de Nadeau-Bengio**: es la inferencia principal, porque los folds comparten datos de entrenamiento. Se reporta con IC 95% corregido y ajuste de Holm por familia:
+  - `H1`: RepViT/SHViT contra MobileNetV4.
+  - `models_<tratamiento>`: todos los pares de modelos dentro de un tratamiento.
+  - `treatments`: comparaciones entre tratamientos para cada modelo.
+  - `hybrid`: cada modelo contra el híbrido de Ghasemi.
+- **McNemar exacto**:
+  - por fold, con Holm sobre los 15 folds;
+  - por semilla, sobre todas las imágenes, ya que los 5 folds de test de una semilla particionan el dataset.
+- **Intervalos de confianza:** IC corregido y bootstrap percentil. Este último es descriptivo, porque las corridas no son independientes.
+- **Frontera de Pareto** (F1 de T3 contra latencia medida) y verificación de H2.
+
+Los p-values del ANOVA y de Friedman tratan los folds como bloques independientes, así que son optimistas. Las implementaciones están probadas en `tests/test_phase4.py`.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.stats
+```
+
+Salidas en `results/stats/`:
+- `stats_report.md`;
+- las tablas CSV: `anova`, `friedman_ranks`, `nemenyi_pairs`, `corrected_ttests`, `mcnemar_folds`, `mcnemar_seeds`, `summary_ci`, `pareto`;
+- las figuras `pareto_t3.png` y `friedman_ranks_<métrica>.png`.
+
 ---
 
 ## 3. Script Principal de Tesis: `src/train_comparison.py`

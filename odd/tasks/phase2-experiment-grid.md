@@ -19,7 +19,7 @@ Assumptions: T2 = last 25% of backbone layer groups (timm fine-grained groups; s
 - [x] T4 S1,S5,S6 inline - `src/run_grid.py`, `src/aggregate.py`; smoke: 15 runs, rerun skips 15, aggregation OK.
 - [x] T5 S4 inline - hybrid baseline on group folds (`train_hybrid.py --splits_seed`); smoke seed 42 fold 0 (3 epochs) in 53 s.
 - [x] T6 all - 32 unittest tests OK; smoke grid; in-RAM resized-image cache; forecast measured.
-- [ ] T7 S1 - launch tuning + full grid + hybrid (pending user go-ahead: ~27 h GPU).
+- [x] T7 S1 - tuning + full grid + T1 probe + hybrid for seeds 42/1337/2024; aggregated 2026-11-26 04:46 (15 runs per model x treatment).
 
 ## Log
 - L1 (2026-11-25) User: "sigamos con la Fase 2".
