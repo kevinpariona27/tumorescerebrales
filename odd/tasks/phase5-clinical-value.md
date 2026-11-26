@@ -17,7 +17,7 @@ Assumptions: validation probabilities were not stored by the grid, so temperatur
 - [x] T1 S2-S4 inline - `src/clinical.py` (calibration, operating points, metadata shortcut, subgroups) + tests.
 - [x] T2 S5 inline - fold-0 T3 checkpoints (background) + `src/shortcut_cam.py` (Grad-CAM, head mask, masked evaluation) + tests.
 - [x] T3 S1 inline - README section, report, commit.
-- [ ] T4 S7 inline - `data.mask_background` option (src/masking.py), masked T3 grid (3 seeds, all 5 models, same tuned LRs) in results/masked/, masked fold-0 checkpoints in results/masked_ckpt/, comparison vs unmasked.
+- [x] T4 S7 inline - `data.mask_background` option (src/masking.py), masked T3 grid (3 seeds, all 5 models, same tuned LRs) in results/masked/, masked fold-0 checkpoints in results/masked_ckpt/, comparison vs unmasked. Done 2026-11-26 (code in 6f94d40, fa0e1d0; results not versioned).
 
 ## Log
 - L1 (2026-11-26) User: "Sí, Fase 5".
@@ -29,3 +29,5 @@ Assumptions: validation probabilities were not stored by the grid, so temperatur
 - L7 Reproducibility: the retrained fold-0 checkpoints reproduce the grid F1 exactly for MobileNetV4 (0.9805) and RepViT (0.9881) but not SHViT (0.9816 vs 0.9892): some SHViT op is not deterministic on CUDA. Open item.
 - L8 S6 external validation still pending a dataset.
 - L9 (2026-11-26) User: "Sí, reentrenar T3". The tuned unmasked LRs are reused so that masking is the only change between conditions. Masked grid launched in background (log results/logs/masked-t3-grid.log).
+- L10 (2026-11-26) Masked T3 grid finished (75 runs) and compared with the original grid (results/masked/masking_report.md). F1 masked - unmasked: MNv3 -0.005, MNv4 -0.012, RepViT -0.005 (CI [-0.010, -0.001], p 0.031, Holm 0.15), ResNet18 -0.007, SHViT -0.013 (p 0.054); no difference survives Holm. Masked F1 ranking: RepViT 0.9825 > MNv3 0.9819 > ResNet18 0.9807 > SHViT 0.9698 > MNv4 0.9671. Sensitivity on 512x512 PNG rises for every model (MNv4 0.57 -> 0.66, SHViT 0.59 -> 0.70, RepViT 0.68 -> 0.75), still well below 640x640 JPEG (about 0.97-0.99): masking removes part of the gap, the rest is source/domain shift.
+- L11 (2026-11-26) Grad-CAM on masked fold-0 checkpoints (results/clinical_masked): CAM mass inside the head rises from 0.39/0.46/0.43 (MNv4/RepViT/SHViT, about the head area 0.46, i.e. no head focus) to 0.75/0.79/0.75. The masked models attend to the head. Next: report masked T3 as the primary result in the thesis; external validation still pending a dataset decision.
