@@ -94,6 +94,23 @@ class TreatmentTests(unittest.TestCase):
         self.assertTrue(model.layer4[-1].bn2.training)  # last block is trainable
 
 
+class LrGridAndStaleRunTests(unittest.TestCase):
+    def test_treatment_specific_grid_overrides_default(self):
+        from src.tune_lr import lr_grid_for
+
+        tune = {"lr_grid": [1e-4, 3e-4, 1e-3], "lr_grid_by_treatment": {"t1_frozen": [1e-4, 1e-3, 1e-2]}}
+        self.assertEqual(lr_grid_for(tune, "t1_frozen"), [1e-4, 1e-3, 1e-2])
+        self.assertEqual(lr_grid_for(tune, "t3_full"), [1e-4, 3e-4, 1e-3])
+        self.assertEqual(lr_grid_for({"lr_grid": [1e-4]}, "t1_frozen"), [1e-4])
+
+    def test_existing_run_is_reused_only_with_the_same_lr(self):
+        from src.train_comparison import existing_run_is_current
+
+        self.assertTrue(existing_run_is_current({"lr": 1e-3}, 1e-3))
+        self.assertFalse(existing_run_is_current({"lr": 1e-3}, 3e-3))
+        self.assertFalse(existing_run_is_current({}, 1e-3))
+
+
 class LrSelectionTests(unittest.TestCase):
     def test_selects_highest_f1_then_lowest_loss(self):
         trials = [

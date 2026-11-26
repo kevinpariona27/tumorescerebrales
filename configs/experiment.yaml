@@ -47,6 +47,10 @@ tuning:
   seed: 42
   fold: 0
   lr_grid: [0.0001, 0.0003, 0.001]
+  # T1 (linear probe) picked the grid edge 1e-3 for every model on the first
+  # pass, so its grid is extended upwards.
+  lr_grid_by_treatment:
+    t1_frozen: [0.0001, 0.0003, 0.001, 0.003, 0.01]
   epochs: 20
   output_file: results/lr_selection.json
 

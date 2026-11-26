@@ -557,6 +557,11 @@ def print_summary_table(results: Dict[str, Dict]) -> None:
     print("=" * 110)
 
 
+def existing_run_is_current(saved: Dict, lr: float) -> bool:
+    """A saved run is reused only if it was trained with the LR selected now."""
+    return "lr" in saved and abs(float(saved["lr"]) - float(lr)) <= 1e-12 * max(1.0, abs(float(lr)))
+
+
 def run_experiment(partitions: Dict[str, Partition], cfg: Dict, seed: int,
                    output_dir: Path, device: torch.device, fold: Optional[int] = None,
                    models: Optional[List[str]] = None, lr_map: Optional[Dict[str, float]] = None,
@@ -578,15 +583,18 @@ def run_experiment(partitions: Dict[str, Partition], cfg: Dict, seed: int,
     results: Dict[str, Dict] = {}
     for model_key in models or tr_cfg["models"]:
         run_file = output_dir / f"{model_key}.json"
+        lr = float((lr_map or {}).get(f"{model_key}/{treatment}", tr_cfg["lr"]))
         if run_file.is_file() and not overwrite:
             with open(run_file, "r", encoding="utf-8") as fh:
-                results[model_key] = json.load(fh)
-            print(f"  [skip] {model_key}: already done ({run_file.name})")
-            continue
+                saved = json.load(fh)
+            if existing_run_is_current(saved, lr):
+                results[model_key] = saved
+                print(f"  [skip] {model_key}: already done ({run_file.name})")
+                continue
+            print(f"  [rerun] {model_key}: saved run used lr={saved.get('lr')}, selected lr={lr:.0e}")
         if loaders is None:
             loaders = _build_loaders(partitions, cfg["data"]["img_size"], tr_cfg["batch_size"],
                                      tr_cfg["num_workers"], seed)
-        lr = float((lr_map or {}).get(f"{model_key}/{treatment}", tr_cfg["lr"]))
         # Re-seed per model so each run is independent of model order.
         set_seed(seed, deterministic=tr_cfg.get("deterministic", True))
         res = train_and_evaluate_model(

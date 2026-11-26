@@ -21,6 +21,11 @@ import torch
 from src.config import DEFAULT_CONFIG_PATH, load_config, resolve_path
 
 
+def lr_grid_for(tune_cfg: Dict, treatment: str) -> List[float]:
+    """LR grid for a treatment: ``lr_grid_by_treatment[treatment]`` or the default ``lr_grid``."""
+    return [float(lr) for lr in tune_cfg.get("lr_grid_by_treatment", {}).get(treatment, tune_cfg["lr_grid"])]
+
+
 def select_best_lr(trials: List[Dict]) -> float:
     """Highest validation macro-F1, ties broken by lower validation loss."""
     best = max(trials, key=lambda t: (round(t["val_f1"], 6), -t["val_loss"]))
@@ -64,7 +69,7 @@ def main() -> None:
             key = f"{model_key}/{treatment}"
             trials = state["trials"].setdefault(key, [])
             done = {t["lr"] for t in trials}
-            for lr in tune["lr_grid"]:
+            for lr in lr_grid_for(tune, treatment):
                 if float(lr) in done:
                     continue
                 set_seed(seed, deterministic=tr_cfg.get("deterministic", True))
