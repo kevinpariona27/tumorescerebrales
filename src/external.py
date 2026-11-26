@@ -202,10 +202,15 @@ def prepare_sysu(sysu_dir: Path, out_root: Path) -> List[Dict]:
     return rows
 
 
+def cq500_negatives(reads: pd.DataFrame) -> List[str]:
+    """Scans that all 3 readers marked negative for every finding."""
+    findings = reads.drop(columns=["name", "Category"])
+    return reads.loc[findings.sum(axis=1) == 0, "name"].tolist()
+
+
 def prepare_cq500(cq500_dir: Path, out_root: Path) -> List[Dict]:
     rows = []
-    negatives = pd.read_csv(cq500_dir / "negatives.csv")
-    for name in negatives.name:
+    for name in cq500_negatives(pd.read_csv(cq500_dir / "qure.headct.study" / "reads.csv")):
         zpath = cq500_dir / "qure.headct.study" / f"{name}.zip"
         try:
             vol, dz, series = read_cq500_zip(zpath)

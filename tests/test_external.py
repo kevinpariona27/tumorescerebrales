@@ -109,6 +109,12 @@ class OrientationTest(unittest.TestCase):
 
 
 class Cq500SeriesTest(unittest.TestCase):
+    def test_negatives_need_every_reader_and_finding_at_zero(self):
+        import pandas as pd
+        reads = pd.DataFrame({"name": ["a", "b", "c"], "Category": ["B1", "B1", "B2"],
+                              "R1:ICH": [0, 0, 1], "R2:ICH": [0, 1, 0], "R3:Fracture": [0, 0, 0]})
+        self.assertEqual(ex.cq500_negatives(reads), ["a"])
+
     def test_prefers_thin_plain_and_skips_bone_and_contrast(self):
         series = {"CT PRE CONTRAST BONE": 300, "CT PRE CONTRAST THIN": 280, "CT PRE CONTRAST 5MM STD": 30,
                   "CT POST CONTRAST": 400, "CT 55mm Contrast": 30}

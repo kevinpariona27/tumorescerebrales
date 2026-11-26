@@ -210,6 +210,30 @@ Con un solo tratamiento, `src.stats` reporta solo el efecto del modelo (ANOVA de
 
 `src/compare_masking.py` aplica el t-test corregido de Nadeau-Bengio a la diferencia pareada (enmascarado − original), con Holm entre modelos. También reporta la sensibilidad por subgrupo de metadatos. El reporte queda en `results/masked/masking_report.md`.
 
+### 2.7. Validación externa
+
+Los modelos enmascarados de T3 se evalúan congelados, sin reentrenar ni ajustar umbrales, sobre tomografías de fuentes independientes:
+
+- **Sun Yat-sen paired head CT-MRI** ([Zenodo 10.5281/zenodo.17486320](https://doi.org/10.5281/zenodo.17486320), CC BY 4.0). Incluye 60 tumores pituitarios, 20 meningiomas y 20 schwannomas vestibulares como positivos, y 20 casos cerebrovasculares del mismo hospital como negativos.
+- **CQ500** ([Academic Torrents](https://academictorrents.com/details/47e9d8aab761e75fd0a81982fa62bddf3a173831), CC BY-NC-SA). Se usan solo los 222 estudios que los 3 radiólogos leyeron negativos para todos los hallazgos. Esto significa sin hemorragia, fractura ni efecto de masa; no es una confirmación de ausencia de tumor.
+
+`src/external.py` convierte cada volumen en cortes axiales con el formato de las imágenes de entrenamiento:
+
+- orientación radiológica;
+- slabs de 5 mm;
+- ventana cerebral L40/W80;
+- recorte cuadrado alrededor de la cabeza;
+- solo los cortes con parénquima.
+
+Se aceptan inclinaciones de gantry de hasta 30°. `src/evaluate_external.py` puntúa cada corte con los checkpoints del fold 0 de las 3 semillas y agrega por paciente: la media de los 3 cortes más altos, el máximo, la media y, de forma post hoc, la media de los cortes medios. Reporta sensibilidad por tipo de tumor, especificidad por fuente negativa y AUROC, con intervalos bootstrap por paciente.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.external --sysu_dir D:/datasets/external/sysu_ct_mri --cq500_dir D:/datasets/external/cq500 --output_dir D:/datasets/external/prepared
+.\.venv\Scripts\python.exe -m src.evaluate_external
+```
+
+`D:/datasets/external/cq500/qure.headct.study/` debe contener `reads.csv` y los zips de los estudios negativos. Alcanza con descargar esos zips del torrent. El reporte queda en `results/external/external_report.md`.
+
 ---
 
 ## 3. Script Principal de Tesis: `src/train_comparison.py`

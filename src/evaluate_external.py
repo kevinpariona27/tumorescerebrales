@@ -28,7 +28,8 @@ from torch.utils.data import DataLoader
 from src.config import DEFAULT_CONFIG_PATH, load_config, resolve_path
 from src.train_comparison import MODELS_CATALOG, BrainTumorCTDataset, get_data_transforms
 
-SCORES = ("top3", "max", "mean")
+SCORES = ("top3", "max", "mean", "mid")
+MID_RANGE = (0.3, 0.8)
 PRIMARY = "top3"
 TUMOR_GROUPS = ("pituitary-tumor", "meningioma", "vestibular-schwannoma")
 NEGATIVE_GROUPS = ("cerebrovascular-disease", "cq500-normal")
@@ -36,15 +37,24 @@ NEGATIVE_GROUPS = ("cerebrovascular-disease", "cq500-normal")
 
 # --- aggregation and metrics --------------------------------------------------
 
-def aggregate_patients(slices: pd.DataFrame, k: int = 3) -> pd.DataFrame:
-    """Patient scores from slice probabilities ``p``: mean of the top ``k``, max and mean."""
+def aggregate_patients(slices: pd.DataFrame, k: int = 3, mid: tuple = MID_RANGE) -> pd.DataFrame:
+    """Patient scores from slice probabilities ``p``: mean of the top ``k``, max, mean, and (post hoc)
+    ``mid``: mean over slices whose relative position in the selected stack lies in ``mid``
+    (0 = most inferior), which leaves out skull-base and vertex slices."""
     keys = [c for c in ("model_key", "seed", "source", "group", "patient", "label") if c in slices.columns]
 
-    def agg(p: pd.Series) -> pd.Series:
-        top = np.sort(p.to_numpy())[::-1][:k]
-        return pd.Series({"top3": top.mean(), "max": p.max(), "mean": p.mean(), "n_slices": len(p)})
+    def agg(g: pd.DataFrame) -> pd.Series:
+        p = g.p.to_numpy()
+        top = np.sort(p)[::-1][:k]
+        row = {"top3": top.mean(), "max": p.max(), "mean": p.mean(), "n_slices": len(p)}
+        if "slab" in g:
+            span = g.slab.max() - g.slab.min()
+            rel = (g.slab - g.slab.min()) / span if span > 0 else np.full(len(g), 0.5)
+            sel = p[((rel >= mid[0]) & (rel <= mid[1])).to_numpy()]
+            row["mid"] = sel.mean() if len(sel) else p.mean()
+        return pd.Series(row)
 
-    return slices.groupby(keys, sort=False)["p"].apply(agg).unstack().reset_index()
+    return slices.groupby(keys, sort=False)[[c for c in ("p", "slab") if c in slices.columns]].apply(agg).reset_index()
 
 
 def _auc(pos: np.ndarray, neg: np.ndarray) -> float:
@@ -148,6 +158,11 @@ def write_report(out_dir: Path, manifest: pd.DataFrame, summary: pd.DataFrame, e
         "## Sensitivity per tumor type (mean over seeds)", "", _md(prim[sens_cols]), "",
         "## Seed ensemble (mean probability over seeds), patient bootstrap 95% CI", "",
         _md(ens_wide[[c for c in ens_cols if c in ens_wide.columns]]), "",
+        "## AUROC by patient aggregation (mean over seeds)", "",
+        "`mid` (post hoc) averages the slices between 30% and 80% of the selected stack, leaving out skull base "
+        "and vertex.", "",
+        _md(summary[["model_key", "score", "auc_vs_cerebrovascular-disease_mean", "auc_vs_cq500-normal_mean",
+                     "auc_vs_all_negatives_mean"]]), "",
     ]
     (out_dir / "external_report.md").write_text("\n".join(report) + "\n", encoding="utf-8")
     print("\n".join(report))
@@ -163,6 +178,8 @@ def main() -> None:
     parser.add_argument("--models", nargs="+", default=["mobilenetv4", "repvit", "shvit", "mobilenetv3", "resnet18"])
     parser.add_argument("--output_dir", type=str, default="results/external")
     parser.add_argument("--n_boot", type=int, default=2000)
+    parser.add_argument("--reuse_slices", action="store_true",
+                        help="Skip inference and re-aggregate an existing slice_predictions.csv")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
@@ -173,17 +190,22 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     ckpt_root = resolve_path(args.ckpt_root)
 
-    frames = []
-    for seed in args.seeds:
-        for m in args.models:
-            ckpt = ckpt_root / f"seed{seed}" / "t3_full" / "fold0" / "checkpoints" / f"best_{m}.pt"
-            if not ckpt.is_file():
-                raise SystemExit(f"missing checkpoint {ckpt}")
-            p = predict_slices(m, ckpt, manifest, img_size, device)
-            frames.append(manifest.assign(model_key=m, seed=seed, p=p))
-            print(f"seed {seed} {m}: {len(p)} slices", flush=True)
-    slices = pd.concat(frames, ignore_index=True)
-    slices.to_csv(out_dir / "slice_predictions.csv", index=False)
+    slice_file = out_dir / "slice_predictions.csv"
+    if args.reuse_slices and slice_file.is_file():
+        slices = pd.read_csv(slice_file)
+        print(f"Reusing {slice_file} ({len(slices)} rows)")
+    else:
+        frames = []
+        for seed in args.seeds:
+            for m in args.models:
+                ckpt = ckpt_root / f"seed{seed}" / "t3_full" / "fold0" / "checkpoints" / f"best_{m}.pt"
+                if not ckpt.is_file():
+                    raise SystemExit(f"missing checkpoint {ckpt}")
+                p = predict_slices(m, ckpt, manifest, img_size, device)
+                frames.append(manifest.assign(model_key=m, seed=seed, p=p))
+                print(f"seed {seed} {m}: {len(p)} slices", flush=True)
+        slices = pd.concat(frames, ignore_index=True)
+        slices.to_csv(slice_file, index=False)
     patients = aggregate_patients(slices)
     patients.to_csv(out_dir / "patient_scores.csv", index=False)
 
