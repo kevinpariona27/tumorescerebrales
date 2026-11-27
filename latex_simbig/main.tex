@@ -13,7 +13,13 @@
 \usepackage{titlesec}
 \usepackage{caption}
 \usepackage{fancyhdr}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
 \usepackage{hyperref}
+
+\graphicspath{{figures/}}
+\captionsetup[figure]{font=footnotesize,labelfont=bf,skip=2.5pt}
 
 \hypersetup{
     colorlinks=true,
@@ -205,8 +211,47 @@ La literatura de clasificación de tumores en CT reporta exactitudes altas sobre
 \section{Materiales y Métodos}
 % =========================================================================
 
+La Figura~\ref{fig:pipeline} resume el diseño experimental.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=center, font=\fontsize{7}{8.5}\selectfont, minimum height=0.95cm, text width=2.35cm, fill=gray!6},
+  key/.style={box, fill=blue!7},
+  arr/.style={-{Stealth[length=4pt]}, thin}]
+\node[box] (data) {Kaggle CT\\4,618 cortes\\(sano / tumor)};
+\node[box, right=0.35cm of data] (dedup) {Deduplicación y\\agrupación pHash\\(3,630 grupos)};
+\node[box, right=0.35cm of dedup] (cv) {CV agrupada\\$3$ semillas $\times$ $5$\\particiones};
+\node[box, right=0.35cm of cv] (train) {5 modelos $\times$\\$T_1$, $T_2$, $T_3$\\(225 corridas)};
+\node[box, right=0.35cm of train] (stats) {$F_1$, McNemar,\\$t$ corregida,\\latencia, Pareto};
+\node[key, below=0.45cm of train] (mask) {Atajos: Grad-CAM,\\metadatos y $T_3$\\enmascarado};
+\node[key, below=0.45cm of stats] (ext) {Validación externa\\SYSU + CQ500\\(340 pacientes)};
+\node[key, below=0.45cm of cv] (h) {Contraste de\\$H_1$ y $H_2$\\($T_3$ enmascarado)};
+\draw[arr] (data) -- (dedup); \draw[arr] (dedup) -- (cv); \draw[arr] (cv) -- (train); \draw[arr] (train) -- (stats);
+\draw[arr] (train) -- (mask); \draw[arr] (mask) -- (ext); \draw[arr] (mask) -- (h);
+\end{tikzpicture}
+\caption{Diseño experimental. La fila superior es el protocolo preregistrado; la inferior, los análisis añadidos (PE1 y PE2) y el contraste final de las hipótesis sobre los modelos enmascarados.}
+\label{fig:pipeline}
+\end{figure*}
+
 \subsection{Datos Internos y Particiones sin Fuga}
 Se usó el subconjunto de CT del banco público \textit{Brain Tumor Multimodal Image (CT and MRI)} de Kaggle, con 4,618 cortes axiales etiquetados como sano o tumor. Se eliminaron 3 duplicados exactos (4,615 imágenes). Como el banco no tiene identificadores de paciente, los casi-duplicados se agruparon por \textit{hash} perceptual (distancia de Hamming $\leq 4$), lo que produjo 3,630 grupos; el mayor contiene 170 imágenes. Se construyeron 5 particiones estratificadas por grupo para cada una de 3 semillas (42, 1337 y 2024). En promedio, cada partición tiene 3,164 imágenes de entrenamiento, 528 de validación y 923 de prueba. La auditoría confirmó que ningún grupo aparece en más de una partición.
+
+El banco reúne exportaciones de tamaño y formato distintos, y la proporción de tumores varía mucho entre ellas (Figura~\ref{fig:dataset}). En la exportación principal ($640 \times 640$ JPG) las imágenes llevan incrustados la fecha y la hora de adquisición (Figura~\ref{fig:examples}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{dataset.pdf}
+\caption{Imágenes del banco de Kaggle por formato de archivo y clase. La proporción de tumores va del 8\% al 59\% según la exportación.}
+\label{fig:dataset}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\columnwidth]{examples.pdf}
+\caption{Ejemplos del banco antes y después de enmascarar el fondo. Arriba, un corte con tumor de la exportación principal, con texto incrustado en la esquina superior derecha; abajo, un corte sano de otra exportación.}
+\label{fig:examples}
+\end{figure}
 
 \subsection{Modelos y Tratamientos}
 Se usaron los pesos de ImageNet de \texttt{timm}: MobileNetV4-Conv-Small (2.5 M de parámetros), RepViT-M1 (4.7 M), SHViT-S1 (6.0 M), MobileNetV3-Large (4.2 M) y ResNet18 (11.2 M) (Qin et al., 2024; Wang et al., 2024; Wei et al., 2024; Howard et al., 2019). En $T_1$ se entrena una regresión logística con regularización L2 sobre las características congeladas, con el parámetro de regularización elegido en la validación. En $T_2$ se descongela el 25\% final de los grupos de capas más el clasificador. En $T_3$ se entrena la red completa. La línea base híbrida reimplementa el esquema de Ghasemi et al. (2025).
@@ -236,7 +281,21 @@ Los volúmenes se reconstruyeron en cortes de 5 mm, ventana cerebral (nivel 40, 
 % =========================================================================
 
 \subsection{Desempeño Interno por Tratamiento}
-La Tabla~\ref{tab:tratamientos} resume el $F_1$ macro sin enmascarar. El tratamiento explica la mayor parte de la varianza ($F(2,28) = 184.3$, $\eta^2_p = 0.93$), con interacción modelo $\times$ tratamiento ($F(8,112) = 12.6$). $T_3$ es el mejor tratamiento para todos los modelos. La línea base híbrida queda muy por debajo ($F_1 = 0.855$).
+La Tabla~\ref{tab:tratamientos} resume el $F_1$ macro sin enmascarar. El tratamiento explica la mayor parte de la varianza ($F(2,28) = 184.3$, $\eta^2_p = 0.93$), con interacción modelo $\times$ tratamiento ($F(8,112) = 12.6$). $T_3$ es el mejor tratamiento para todos los modelos. La línea base híbrida queda muy por debajo ($F_1 = 0.855$). La Figura~\ref{fig:f1box} muestra la dispersión de las 15 corridas, y la Figura~\ref{fig:curves} confirma que el entrenamiento de $T_3$ enmascarado converge sin sobreajuste visible en las 20 épocas.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{f1_box.pdf}
+\caption{$F_1$ macro de las 15 corridas (3 semillas $\times$ 5 particiones) por modelo y tratamiento. La línea punteada roja es la media de la línea base híbrida de Ghasemi et al. (2025).}
+\label{fig:f1box}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{training_curves.pdf}
+\caption{Curvas de entrenamiento de $T_3$ enmascarado, promediadas sobre 15 corridas por modelo. La banda indica $\pm 1$ desviación estándar.}
+\label{fig:curves}
+\end{figure*}
 
 \begin{table}[h]
 \centering
@@ -266,7 +325,17 @@ Tres observaciones indican que el banco contiene señales no anatómicas:
     \item En el subgrupo de imágenes PNG de $512 \times 512$, la sensibilidad cae a valores entre 0.57 y 0.69.
 \end{enumerate}
 
-Con la máscara, la fracción dentro de la cabeza sube a 0.75, 0.79 y 0.75. El costo en $F_1$ es pequeño y ninguna diferencia sobrevive a Holm (Tabla~\ref{tab:mascara}); la sensibilidad en el subgrupo PNG mejora en todos los modelos.
+La Figura~\ref{fig:gradcam} muestra dos ejemplos. Con la máscara, la fracción dentro de la cabeza sube a 0.75, 0.79 y 0.75.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.6\textwidth]{gradcam_original.png}\\[2pt]
+{\footnotesize (a) Modelos entrenados con las imágenes originales.}\\[4pt]
+\includegraphics[width=0.6\textwidth]{gradcam_masked.png}\\[2pt]
+{\footnotesize (b) Modelos entrenados con el fondo enmascarado.}
+\caption{Grad-CAM de MobileNetV4, RepViT y SHViT ($T_3$, semilla 42, partición 0) en dos cortes con tumor de la exportación principal. Sin máscara, parte de la activación cae sobre el texto ``Actual'' y la fecha incrustados; con máscara, la activación queda dentro del cráneo.}
+\label{fig:gradcam}
+\end{figure*} El costo en $F_1$ es pequeño y ninguna diferencia sobrevive a Holm (Tabla~\ref{tab:mascara}); la sensibilidad en el subgrupo PNG mejora en todos los modelos.
 
 \begin{table}[h]
 \centering
@@ -287,7 +356,21 @@ ResNet18 & 0.987 & 0.981 & $-0.007$ & 0.52 \\
 \end{table}
 
 \subsection{Contraste de Hipótesis}
-Los contrastes se informan sobre $T_3$ enmascarado, que es la condición libre del atajo identificado. En esa condición el efecto del modelo es significativo ($F(4,56) = 12.3$, $\eta^2_p = 0.47$), y los rangos de Friedman ubican a MobileNetV3 (1.90) y RepViT (2.13) primero y a MobileNetV4 (4.10) y SHViT (4.33) al final (diferencia crítica 1.58). La Tabla~\ref{tab:estado_hipotesis} resume las decisiones y la Tabla~\ref{tab:eficiencia} los datos de eficiencia.
+Los contrastes se informan sobre $T_3$ enmascarado, que es la condición libre del atajo identificado. En esa condición el efecto del modelo es significativo ($F(4,56) = 12.3$, $\eta^2_p = 0.47$), y los rangos de Friedman ubican a MobileNetV3 (1.90) y RepViT (2.13) primero y a MobileNetV4 (4.10) y SHViT (4.33) al final (diferencia crítica 1.58). La Figura~\ref{fig:confusion} muestra las matrices de confusión, la Tabla~\ref{tab:estado_hipotesis} resume las decisiones, y la Tabla~\ref{tab:eficiencia} y la Figura~\ref{fig:pareto}, la eficiencia.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{confusion.pdf}
+\caption{Matrices de confusión de $T_3$ enmascarado, sumando las predicciones de prueba de las 15 corridas (umbral 0.5). Cada celda muestra la tasa por clase real y, entre paréntesis, el número de imágenes.}
+\label{fig:confusion}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{pareto.pdf}
+\caption{$F_1$ macro ($T_3$ enmascarado, IC 95\%) frente a la latencia mediana por corte con lote 1. La línea discontinua une los modelos de la frontera de Pareto.}
+\label{fig:pareto}
+\end{figure*}
 
 \begin{table}[h]
 \centering
@@ -323,10 +406,31 @@ ResNet18 & 3.63 & 1.40 & 1.54 & 8.79 & 0.981 \\
 \end{tabular}
 \end{table}
 
-La ventaja de ResNet18 en GPU no se mantiene en CPU: con ONNX Runtime, MobileNetV4 es el más rápido (1.30 ms) y ResNet18 el más lento (8.79 ms), y es el único modelo fuera de la frontera de Pareto en CPU. Todos los modelos están bien calibrados (ECE entre 0.013 y 0.019). Con umbrales fijados al 98\% de especificidad en las otras particiones, la sensibilidad es de 0.982 a 0.984 en RepViT, MobileNetV3 y ResNet18, y de 0.956 a 0.958 en MobileNetV4 y SHViT.
+La ventaja de ResNet18 en GPU no se mantiene en CPU: con ONNX Runtime, MobileNetV4 es el más rápido (1.30 ms) y ResNet18 el más lento (8.79 ms), y es el único modelo fuera de la frontera de Pareto en CPU. Todos los modelos están bien calibrados (ECE entre 0.013 y 0.019; Figura~\ref{fig:reliability}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{reliability.pdf}
+\caption{Diagrama de confiabilidad de $T_3$ enmascarado (10 intervalos, predicciones de prueba de las 15 corridas). La diagonal es la calibración perfecta.}
+\label{fig:reliability}
+\end{figure} Con umbrales fijados al 98\% de especificidad en las otras particiones, la sensibilidad es de 0.982 a 0.984 en RepViT, MobileNetV3 y ResNet18, y de 0.956 a 0.958 en MobileNetV4 y SHViT.
 
 \subsection{Validación Externa (PE2)}
-La Tabla~\ref{tab:externa} muestra el conjunto de las tres semillas. Con el umbral de 0.5, todos los modelos clasifican casi todos los estudios como tumor: la sensibilidad es de 0.96 a 1.00, pero la especificidad es de 0.00 a 0.01. Esto no se resuelve ajustando el umbral, porque el AUROC frente a los negativos del mismo hospital está en el nivel del azar en todos los modelos, con intervalos que incluyen 0.5.
+La Tabla~\ref{tab:externa} muestra el conjunto de las tres semillas. Con el umbral de 0.5, todos los modelos clasifican casi todos los estudios como tumor: la sensibilidad es de 0.96 a 1.00, pero la especificidad es de 0.00 a 0.01. Esto no se resuelve ajustando el umbral, porque el AUROC frente a los negativos del mismo hospital está en el nivel del azar en todos los modelos, con intervalos que incluyen 0.5. La Figura~\ref{fig:roc} contrasta la ROC interna con la externa, y la Figura~\ref{fig:extscores} muestra que casi todos los pacientes, con o sin tumor, reciben probabilidades superiores a 0.5.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{roc.pdf}
+\caption{Curvas ROC de $T_3$ enmascarado. Izquierda: predicciones de prueba internas de las 15 corridas. Derecha: pacientes externos de la Universidad Sun Yat-sen (conjunto de 3 semillas), donde tumores y negativos comparten hospital.}
+\label{fig:roc}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{external_scores.pdf}
+\caption{Probabilidad de tumor de cada paciente externo (media de los tres cortes más altos, conjunto de 3 semillas). La línea discontinua es el umbral de 0.5.}
+\label{fig:extscores}
+\end{figure*}
 
 \begin{table}[h]
 \centering

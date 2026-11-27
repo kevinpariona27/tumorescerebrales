@@ -296,6 +296,7 @@ Implementa el pipeline del artículo:
 
 ## 5. Notebooks Interactivos
 
+0. **[`notebooks/03_figuras_paper.ipynb`](notebooks/03_figuras_paper.ipynb)**: Figuras del paper (`latex_simbig/main.tex`) a partir de los resultados guardados, sin entrenar. Abrilo con `.venv\Scripts\jupyter lab`. El mismo código se ejecuta por consola con `python -m src.paper_figures` (escribe los PDF en `latex_simbig/figures/`; `--only roc pareto` regenera solo algunas).
 1. **[`notebooks/02_comparacion_mobilenetv4_repvit_shvit.ipynb`](notebooks/02_comparacion_mobilenetv4_repvit_shvit.ipynb)**: Cuaderno para la defensa y sustentación del proyecto de investigación. Contiene la carga de datos, benchmarking de latencia, entrenamiento y generación de la gráfica de la **frontera de trade-off (Desempeño vs Latencia)**.
 2. **[`notebooks/01_reproduccion_articulo_semilla.ipynb`](notebooks/01_reproduccion_articulo_semilla.ipynb)**: Visualización paso a paso del pipeline de preprocesamiento, extracción y ablación del modelo híbrido.
 3. **[`notebooks/00_verificar_entorno.ipynb`](notebooks/00_verificar_entorno.ipynb)**: Verificación básica del entorno CUDA y kernelspec.
