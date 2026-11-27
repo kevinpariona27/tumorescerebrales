@@ -16,3 +16,4 @@ results/*
 
 # Archived one-off notebook maintenance scripts (kept locally, not versioned)
 archive/
+latex_simbig/build/
