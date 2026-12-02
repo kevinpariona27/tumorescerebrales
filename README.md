@@ -305,6 +305,13 @@ Implementa el pipeline del artículo:
 
 ## 6. Resultados y Gráficos Generados
 
+`results/` no se versiona en git (unos 690 MB). Hay un respaldo comprimido en la release privada [`results-2026-12-02`](https://github.com/kevinpariona27/tumorescerebrales/releases/tag/results-2026-12-02) (SHA-256 `f97209ba0aac0ebecedb5a71f248686e4ad414975179683624ac0c521fabd03d`). Para restaurarlo desde la raíz del repositorio:
+
+```powershell
+gh release download results-2026-12-02
+tar -xzf results-2026-12-02.tar.gz
+```
+
 Las salidas se guardan en [`results/`](results/) y [`results/plots/`](results/plots/):
 - `comparison_accuracy_f1.png`: Comparativa de exactitud y F1-score entre arquitecturas.
 - `comparison_latency_fps.png`: Comparativa de latencia en ms y throughput (FPS) en GPU.
