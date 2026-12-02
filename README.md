@@ -247,6 +247,20 @@ Se aceptan inclinaciones de gantry de hasta 30°. `src/evaluate_external.py` pun
 
 Las características se guardan en `results/domain_shift/features/` y el reporte en `results/domain_shift/domain_shift_report.md`.
 
+### 2.9. Intervalos de confianza de la latencia ($H_2$)
+
+`src/latency_ci.py` mide la latencia en GPU (FP32, lote 1) en 60 rondas de 30 pasadas por modelo, aleatorizando el orden de los modelos en cada ronda. Calcula por *bootstrap* de rondas tres resultados:
+
+- El IC 95% de la mediana de cada modelo ($H_{2a}$).
+- La diferencia pareada de MobileNetV4 frente a los demás ($H_{2b}$).
+- La frecuencia con que cada modelo queda en la frontera de Pareto al remuestrear también las 15 corridas de $T_3$ enmascarado ($H_{2c}$).
+
+```powershell
+.\.venv\Scripts\python.exe -m src.latency_ci
+```
+
+El reporte queda en `results/latency_ci/latency_ci_report.md`.
+
 ---
 
 ## 3. Script Principal de Tesis: `src/train_comparison.py`
