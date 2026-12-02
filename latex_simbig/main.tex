@@ -60,12 +60,12 @@
       \vspace{0.25cm}
     \end{center}
 
-    \noindent\textbf{Resumen.} En hospitales regionales como el Hospital Regional de Ayacucho, la tomografía computarizada (CT) es la modalidad de primera línea ante la sospecha de masa intracraneal, y los modelos neuronales ligeros prometen un apoyo diagnóstico viable en hardware modesto. Este trabajo compara MobileNetV4, RepViT y SHViT, junto con MobileNetV3 y ResNet18 como líneas base, en la clasificación binaria (sano frente a tumor) de 4,615 cortes axiales de un banco público de Kaggle, bajo tres tratamientos de transferencia de aprendizaje. A diferencia de los trabajos previos sobre el mismo banco, se elimina la fuga por casi-duplicados mediante validación cruzada agrupada ($3 \times 5$), se aplican contrastes estadísticos corregidos, se investiga el aprendizaje por atajos y se evalúan los modelos congelados en 340 pacientes externos de dos fuentes independientes. Con ajuste fino completo y la cabeza enmascarada, todos los modelos alcanzan un $F_1$ macro interno entre 0.967 y 0.983. RepViT supera a MobileNetV4 en la prueba de McNemar preregistrada, aunque la diferencia ($+0.015$) no es robusta a la prueba $t$ corregida; MobileNetV4 es el más rápido de las tres arquitecturas propuestas (2.59 ms por corte en GPU), pero ResNet18 lo domina. Sin embargo, el texto incrustado en las imágenes actúa como atajo, y en la validación externa ningún modelo discrimina por encima del azar (AUROC de 0.47 a 0.57 frente a negativos del mismo hospital). Concluimos que el desempeño en este banco público no estima el desempeño clínico y que no debe usarse, por sí solo, para seleccionar arquitecturas. \par
+    \noindent\textbf{Resumen.} En hospitales regionales como el Hospital Regional de Ayacucho, la tomografía computarizada (CT) es la modalidad de primera línea ante la sospecha de masa intracraneal, y los modelos neuronales ligeros prometen un apoyo diagnóstico viable en hardware modesto. Este trabajo compara MobileNetV4, RepViT y SHViT, junto con MobileNetV3 y ResNet18 como líneas base, en la clasificación binaria (sano frente a tumor) de 4,615 cortes axiales de un banco público de Kaggle, bajo tres tratamientos de transferencia de aprendizaje. A diferencia de los trabajos previos sobre el mismo banco, se elimina la fuga por casi-duplicados mediante validación cruzada agrupada ($3 \times 5$), se aplican contrastes estadísticos corregidos, se investiga el aprendizaje por atajos y se evalúan los modelos congelados en 340 pacientes externos de dos fuentes independientes. Con ajuste fino completo y la cabeza enmascarada, todos los modelos alcanzan un $F_1$ macro interno entre 0.967 y 0.983. RepViT supera a MobileNetV4 en la prueba de McNemar preregistrada, aunque la diferencia ($+0.015$) no es robusta a la prueba $t$ corregida; MobileNetV4 es el más rápido de las tres arquitecturas propuestas (2.59 ms por corte en GPU), pero ResNet18 lo domina. Sin embargo, el texto incrustado en las imágenes actúa como atajo, y en la validación externa ningún modelo discrimina por encima del azar (AUROC de 0.47 a 0.57 frente a negativos del mismo hospital). Un clasificador de dominio separa los cortes de Kaggle de los externos (AUROC 0.91 solo con histogramas de intensidad), y una sonda lineal ajustada con datos externos y validación cruzada por paciente recupera un AUROC de 0.75 a 0.90. Concluimos que el desempeño en este banco público no estima el desempeño clínico ni debe usarse, por sí solo, para seleccionar arquitecturas, y que la información discriminativa existe pero requiere datos del dominio de destino. \par
     \vspace{0.1cm}
     \noindent\textbf{Palabras clave:} Tumor cerebral, Tomografía computarizada, Transferencia de aprendizaje, Aprendizaje por atajos, Validación externa, MobileNetV4, RepViT, SHViT. \par
     \vspace{0.2cm}
 
-    \noindent\textbf{Abstract.} In regional hospitals such as the Ayacucho Regional Hospital, computed tomography (CT) is the first-line modality for suspected intracranial masses, and lightweight neural networks promise diagnostic support on modest hardware. We compare MobileNetV4, RepViT and SHViT, with MobileNetV3 and ResNet18 as baselines, for binary classification (healthy vs. tumor) of 4,615 axial slices from a public Kaggle benchmark under three transfer learning treatments. Unlike previous work on this benchmark, we remove near-duplicate leakage with grouped cross-validation ($3 \times 5$), apply corrected statistical tests, investigate shortcut learning, and evaluate the frozen models on 340 external patients from two independent sources. With full fine-tuning and head masking, all models reach an internal macro $F_1$ between 0.967 and 0.983. RepViT outperforms MobileNetV4 on the preregistered McNemar test, but the difference ($+0.015$) is not robust to the corrected $t$-test; MobileNetV4 is the fastest of the three proposed architectures (2.59 ms per slice on GPU) but is dominated by ResNet18. Burned-in text acts as a shortcut, and on external data no model discriminates above chance (AUROC 0.47 to 0.57 against same-site negatives). Performance on this public benchmark does not estimate clinical performance and should not, on its own, guide architecture selection. \par
+    \noindent\textbf{Abstract.} In regional hospitals such as the Ayacucho Regional Hospital, computed tomography (CT) is the first-line modality for suspected intracranial masses, and lightweight neural networks promise diagnostic support on modest hardware. We compare MobileNetV4, RepViT and SHViT, with MobileNetV3 and ResNet18 as baselines, for binary classification (healthy vs. tumor) of 4,615 axial slices from a public Kaggle benchmark under three transfer learning treatments. Unlike previous work on this benchmark, we remove near-duplicate leakage with grouped cross-validation ($3 \times 5$), apply corrected statistical tests, investigate shortcut learning, and evaluate the frozen models on 340 external patients from two independent sources. With full fine-tuning and head masking, all models reach an internal macro $F_1$ between 0.967 and 0.983. RepViT outperforms MobileNetV4 on the preregistered McNemar test, but the difference ($+0.015$) is not robust to the corrected $t$-test; MobileNetV4 is the fastest of the three proposed architectures (2.59 ms per slice on GPU) but is dominated by ResNet18. Burned-in text acts as a shortcut, and on external data no model discriminates above chance (AUROC 0.47 to 0.57 against same-site negatives). A domain classifier separates Kaggle from external slices (AUROC 0.91 from intensity histograms alone), and a linear probe fitted on external data with patient-level cross-validation recovers an AUROC of 0.75 to 0.90. Performance on this public benchmark does not estimate clinical performance and should not, on its own, guide architecture selection; the discriminative information exists but requires data from the target domain. \par
     \vspace{0.1cm}
     \noindent\textbf{Keywords:} Brain tumor, Computed tomography, Transfer learning, Shortcut learning, External validation, MobileNetV4, RepViT, SHViT. \par
     \vspace{0.3cm}
@@ -134,6 +134,7 @@ Durante el análisis surgieron dos preguntas que no formaban parte de la propues
 \begin{itemize}
     \item \textbf{PE1 (aprendizaje por atajos):} ¿Dependen los modelos de señales no anatómicas, como el texto incrustado (fecha y hora de adquisición), las reglas o la camilla del tomógrafo, para predecir la clase? ¿Cambia la comparación entre arquitecturas al enmascarar todo lo que queda fuera del cráneo?
     \item \textbf{PE2 (generalización externa):} ¿Mantienen los modelos su capacidad discriminativa en tomografías de fuentes independientes, sin reentrenamiento ni ajuste de umbral?
+    \item \textbf{PE3 (causa del fallo externo):} ¿Son las imágenes externas estadísticamente distintas de las del banco, y contienen información suficiente para discriminar tumores si el clasificador se ajusta con datos de su propio dominio?
 \end{itemize}
 
 \subsection{Contribuciones}
@@ -141,6 +142,7 @@ Durante el análisis surgieron dos preguntas que no formaban parte de la propues
     \item Una comparación de MobileNetV4, RepViT y SHViT en CT cerebral bajo validación cruzada agrupada libre de casi-duplicados, con contrastes estadísticos corregidos y latencia medida en GPU y CPU.
     \item La identificación de un atajo en el banco público (texto incrustado) y su efecto al enmascarar el fondo.
     \item Una validación externa a nivel de paciente en 340 estudios de dos fuentes independientes, que muestra que el desempeño interno no se traslada a datos externos.
+    \item Evidencia de la causa: un cambio de dominio casi total entre el banco y los datos externos, y una sonda lineal que recupera la discriminación cuando se ajusta con datos del dominio de destino.
 \end{enumerate}
 
 % =========================================================================
@@ -275,6 +277,13 @@ Se evaluaron los modelos $T_3$ enmascarados de la partición 0 de cada semilla, 
     \item \textbf{CQ500} (Chilamkurthy et al., 2018): 220 estudios en los que los tres radiólogos no reportan ningún hallazgo.
 \end{itemize}
 Los volúmenes se reconstruyeron en cortes de 5 mm, ventana cerebral (nivel 40, ancho 80 HU), orientación radiológica y recorte cuadrado de la cabeza. Se conservaron los cortes con al menos el 25\% del parénquima del corte máximo. La probabilidad de cada paciente es la media de sus tres cortes más altos. Los intervalos de confianza se obtuvieron por \textit{bootstrap} de pacientes estratificado por grupo (2,000 réplicas). La comparación justa es frente a los negativos cerebrovasculares, porque comparten hospital con los tumores; la comparación frente a CQ500 mezcla el efecto del centro.
+
+\subsection{Cambio de Dominio y Sonda Lineal Externa (PE3)}
+Ambos análisis usan las imágenes enmascaradas y dos codificadores congelados por arquitectura: los pesos de ImageNet y los modelos $T_3$ enmascarados de la semilla 42 y la partición 0.
+\begin{itemize}
+    \item \textbf{Clasificador de dominio:} una regresión logística predice si un corte proviene de Kaggle (4,615) o de las fuentes externas (7,984 cortes). Se evalúa con validación cruzada de 5 particiones, agrupada por grupo de \textit{hash} perceptual en Kaggle y por paciente en los datos externos. Como entrada se usan histogramas de intensidad dentro de la cabeza (32 intervalos) o las características profundas.
+    \item \textbf{Sonda lineal externa:} una regresión logística con regularización L2 y pesos de clase balanceados se ajusta sobre los cortes externos, con validación cruzada estratificada y agrupada por paciente (5 particiones $\times$ 5 repeticiones). El parámetro de regularización se elige en una validación cruzada interna agrupada, y la puntuación del paciente es la media de sus tres cortes más altos. La cohorte principal es la de Sun Yat-sen (100 tumores frente a 20 cerebrovasculares del mismo hospital); la que añade CQ500 se informa solo como referencia, porque la sonda puede aprender el centro.
+\end{itemize}
 
 % =========================================================================
 \section{Resultados}
@@ -452,6 +461,43 @@ ResNet18 & 0.97 & 0.00 & 0.56 [0.47, 0.65] & 0.52 [0.45, 0.59] \\
 
 A nivel de corte, los cortes de la base del cráneo de los estudios normales reciben probabilidades de tumor altas. Una agregación \textit{post hoc} que descarta la base y el vértice (cortes entre el 30\% y el 80\% de la pila) eleva el AUROC frente a CQ500 hasta 0.69 en MobileNetV4, pero frente a los negativos del mismo hospital queda entre 0.38 y 0.52. Como control, el mismo código reproduce el $F_1$ interno (RepViT 0.988, MobileNetV4 0.984), lo que descarta un error en la evaluación.
 
+\subsection{Cambio de Dominio y Sonda Lineal Externa (PE3)}
+Las imágenes externas son fácilmente distinguibles de las del banco. Con solo el histograma de intensidad dentro de la cabeza, el clasificador de dominio alcanza un AUROC de 0.914 ($\pm 0.008$); con características de ImageNet, de 0.986 a 0.995; y con las de los modelos entrenados en Kaggle, de 0.995 a 0.998. La Figura~\ref{fig:pca} muestra que, en el espacio aprendido por MobileNetV4, los cortes externos con y sin tumor ocupan una misma región, separada de la frontera que divide las clases del banco.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{domain_pca.pdf}
+\caption{Dos primeras componentes principales de las características de MobileNetV4 ($T_3$ enmascarado). Las clases del banco se separan, pero los cortes externos con y sin tumor se mezclan en una región propia.}
+\label{fig:pca}
+\end{figure}
+
+La sonda lineal ajustada con datos externos sí discrimina (Tabla~\ref{tab:sonda} y Figura~\ref{fig:sonda}). En la cohorte de Sun Yat-sen, el AUROC por paciente pasa de 0.47--0.57 del modelo sin ajuste a 0.75--0.90 con la sonda; el mejor resultado es el de RepViT sobre ImageNet (0.90, IC 95\% $[0.84, 0.95]$). Las características ajustadas en Kaggle no superan de forma sistemática a las de ImageNet: mejoran en ResNet18 y SHViT y empeoran en MobileNetV4, RepViT y MobileNetV3. Al añadir los normales de CQ500 el AUROC sube a 0.92--0.96, pero esa cifra mezcla el efecto del centro.
+
+\begin{table}[h]
+\centering
+\caption{AUROC por paciente de la sonda lineal externa en la cohorte de Sun Yat-sen (100 tumores frente a 20 cerebrovasculares; IC 95\% por \textit{bootstrap}). Referencia: el modelo de Kaggle sin ajuste obtiene de 0.47 a 0.57.}
+\label{tab:sonda}
+\fontsize{7.5}{9.2}\selectfont
+\begin{tabular}{lcc}
+\toprule
+\textbf{Modelo} & \textbf{Sonda sobre ImageNet} & \textbf{Sonda sobre modelo Kaggle} \\
+\midrule
+MobileNetV4 & 0.86 [0.76, 0.93] & 0.83 [0.72, 0.92] \\
+RepViT & 0.90 [0.84, 0.95] & 0.76 [0.63, 0.85] \\
+SHViT & 0.77 [0.65, 0.87] & 0.79 [0.67, 0.89] \\
+MobileNetV3 & 0.84 [0.75, 0.91] & 0.79 [0.68, 0.89] \\
+ResNet18 & 0.75 [0.60, 0.87] & 0.88 [0.81, 0.94] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{external_probe.pdf}
+\caption{AUROC por paciente en la cohorte de Sun Yat-sen: el modelo de Kaggle sin ajuste frente a sondas lineales ajustadas con datos externos y validación cruzada por paciente. La línea punteada es el azar.}
+\label{fig:sonda}
+\end{figure}
+
 % =========================================================================
 \section{Discusión}
 % =========================================================================
@@ -462,16 +508,19 @@ A nivel de corte, los cortes de la base del cráneo de los estudios normales rec
 \begin{enumerate}
     \item \textbf{Confusión por fuente:} cada clase del banco proviene, en distinta proporción, de exportaciones distintas, como muestra el clasificador de metadatos. Los modelos pueden aprender el estilo de la fuente en lugar de la lesión, como en radiografía de tórax (Zech et al., 2018; DeGrave et al., 2021).
     \item \textbf{Atajos dentro de la imagen:} el texto incrustado es uno, y el enmascarado lo elimina, pero no puede eliminar diferencias de ventana, contraste o reconstrucción dentro del cráneo.
-    \item \textbf{Cambio de dominio:} los cortes externos se reconstruyeron con un protocolo propio que no necesariamente coincide con el del banco, cuyo origen no está documentado.
+    \item \textbf{Cambio de dominio:} los cortes externos se reconstruyeron con un protocolo propio que no necesariamente coincide con el del banco, cuyo origen no está documentado. El clasificador de dominio confirma este mecanismo: incluso el histograma de intensidad separa ambas fuentes (AUROC 0.91).
 \end{enumerate}
 
-\noindent\textbf{Implicaciones.} Un $F_1$ de 0.98 en un banco de cortes recopilados de la web no es evidencia de utilidad clínica, y no debería usarse para elegir un modelo para un hospital como el de Ayacucho. Antes de desplegar cualquier modelo hace falta entrenarlo con estudios completos de origen documentado y validarlo con datos del propio hospital.
+La sonda lineal muestra que el fallo no se debe a que la CT externa carezca de información. Con un clasificador lineal ajustado en su propio dominio, las mismas características discriminan tumores con AUROC de hasta 0.90. Lo que no se transfiere es la frontera de decisión aprendida en el banco. Que el ajuste en Kaggle no mejore las características frente a ImageNet indica, además, que el banco no enseña rasgos tumorales más útiles que los genéricos.
+
+\noindent\textbf{Implicaciones.} Un $F_1$ de 0.98 en un banco de cortes recopilados de la web no es evidencia de utilidad clínica, y no debería usarse para elegir un modelo para un hospital como el de Ayacucho. El resultado de la sonda sugiere una ruta práctica: usar redes ligeras preentrenadas como extractores y ajustar el clasificador con estudios del propio hospital, validando siempre con pacientes que no participaron en el ajuste.
 
 \noindent\textbf{Limitaciones.}
 \begin{itemize}
     \item El banco no tiene identificadores de paciente; los grupos por \textit{hash} perceptual aproximan, pero no garantizan, la separación por paciente.
     \item Los tumores externos provienen de un solo hospital y son mayoritariamente extraaxiales o de la base del cráneo, lo que puede diferir de la composición del banco.
     \item Solo hay 20 negativos del mismo hospital, por lo que los intervalos de su AUROC son amplios.
+    \item En la sonda externa, los negativos son pacientes con enfermedad cerebrovascular, no sujetos sanos, y los tumores son de tipos concretos; la sonda podría aprender diferencias entre esas patologías además de la presencia de tumor. Su resultado indica que hay señal discriminable, no un desempeño clínico.
     \item La validación externa usa los modelos de la partición 0, y la latencia se midió en una GPU de portátil.
 \end{itemize}
 
@@ -479,7 +528,7 @@ A nivel de corte, los cortes de la base del cráneo de los estudios normales rec
 \section{Conclusiones}
 % =========================================================================
 
-En validación interna sin fuga, RepViT supera a MobileNetV4 según la prueba de McNemar preregistrada, sin robustez frente a la $t$ corregida, mientras que SHViT no lo supera. MobileNetV4 es el más rápido de las tres arquitecturas propuestas, pero no domina a las líneas base. El hallazgo principal es otro: el banco público contiene atajos, y ningún modelo generaliza a 340 pacientes externos. Las diferencias entre arquitecturas medidas en este banco no son diferencias de desempeño clínico. Como trabajo futuro se propone entrenar con volúmenes completos de origen documentado y validar prospectivamente en el Hospital Regional de Ayacucho.
+En validación interna sin fuga, RepViT supera a MobileNetV4 según la prueba de McNemar preregistrada, sin robustez frente a la $t$ corregida, mientras que SHViT no lo supera. MobileNetV4 es el más rápido de las tres arquitecturas propuestas, pero no domina a las líneas base. El hallazgo principal es otro: el banco público contiene atajos, sus imágenes son estadísticamente distintas de las externas, y ningún modelo generaliza a 340 pacientes externos. Sin embargo, una sonda lineal ajustada con datos externos alcanza un AUROC de hasta 0.90, por lo que la información existe y lo que falla es la transferencia desde el banco. Las diferencias entre arquitecturas medidas en este banco no son diferencias de desempeño clínico. Como trabajo futuro se propone ajustar los modelos con estudios del Hospital Regional de Ayacucho y validarlos prospectivamente en él.
 
 % =========================================================================
 \footnotesize

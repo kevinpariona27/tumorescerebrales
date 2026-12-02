@@ -313,6 +313,62 @@ def fig_external_scores() -> plt.Figure:
     return fig
 
 
+SOURCES = {"kaggle-healthy": ("Kaggle sano", "#56B4E9"), "kaggle-tumor": ("Kaggle tumor", "#E69F00"),
+           "pituitary-tumor": ("Externo tumor", "#D55E00"), "meningioma": ("Externo tumor", "#D55E00"),
+           "vestibular-schwannoma": ("Externo tumor", "#D55E00"),
+           "cerebrovascular-disease": ("Externo cerebrovascular", "#009E73"), "cq500-normal": ("CQ500 normal", "#555555")}
+
+
+def fig_domain_pca(model_key: str = "mobilenetv4", max_per_group: int = 1500) -> plt.Figure:
+    """First two principal components of the Kaggle-trained (masked T3) features: Kaggle vs external slices."""
+    from sklearn.decomposition import PCA
+    from sklearn.preprocessing import StandardScaler
+
+    images = pd.read_csv(resolve_path("results/domain_shift/images.csv"))
+    feats = np.load(resolve_path(f"results/domain_shift/features/kaggle_{model_key}.npz"))["features"]
+    z = PCA(n_components=2, random_state=0).fit_transform(StandardScaler().fit_transform(feats))
+    rng = np.random.default_rng(0)
+    fig, ax = plt.subplots(figsize=(COL_W, 2.6))
+    seen = set()
+    for group, (label, color) in SOURCES.items():
+        idx = np.flatnonzero(images.group.to_numpy() == group)
+        if len(idx) > max_per_group:
+            idx = rng.choice(idx, max_per_group, replace=False)
+        ax.scatter(z[idx, 0], z[idx, 1], s=2, color=color, alpha=0.4, lw=0, label=None if label in seen else label)
+        seen.add(label)
+    ax.set(xlabel="CP 1", ylabel="CP 2")
+    ax.legend(frameon=False, markerscale=4, fontsize=6.5, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.22))
+    return fig
+
+
+def fig_external_probe() -> plt.Figure:
+    """Patient AUROC on the same-site SYSU cohort: frozen Kaggle model vs linear probes fitted on external data."""
+    probe = pd.read_csv(resolve_path("results/domain_shift/external_probe.csv"))
+    probe = probe[probe.cohort == "sysu"].set_index(["encoder", "model_key"])
+    ens = pd.read_csv(resolve_path("results/external/ensemble_ci.csv"))
+    fig, ax = plt.subplots(figsize=(COL_W, 2.4))
+    rows = [("kaggle_frozen", "Modelo Kaggle sin ajuste", "#999999", -0.22),
+            ("imagenet", "Sonda sobre ImageNet", "#0072B2", 0.0), ("kaggle", "Sonda sobre modelo Kaggle", "#D55E00", 0.22)]
+    for key, label, color, off in rows:
+        for i, m in enumerate(MODELS):
+            if key == "kaggle_frozen":
+                r = ens[(ens.model_key == m) & (ens.score == "top3")
+                        & (ens.metric == "auc_vs_cerebrovascular-disease")].iloc[0]
+                v, lo, hi = r.value, r.ci_low, r.ci_high
+            else:
+                r = probe.loc[(key, m)]
+                v, lo, hi = r.auc_pooled, r.ci_low, r.ci_high
+            ax.errorbar(v, i + off, xerr=[[v - lo], [hi - v]], fmt="o", color=color, ms=3, lw=0.8, capsize=1.5,
+                        label=label if i == 0 else None)
+    ax.axvline(0.5, color="black", lw=0.5, ls=":")
+    ax.set_yticks(range(len(MODELS)), [NAMES[m] for m in MODELS])
+    ax.invert_yaxis()
+    ax.set(xlabel="AUROC por paciente (100 tumores frente a 20 cerebrovasculares)", xlim=(0.2, 1.0))
+    ax.legend(frameon=False, fontsize=6.5, ncol=3, loc="lower center", bbox_to_anchor=(0.45, 1.0),
+              handletextpad=0.2, columnspacing=0.8)
+    return fig
+
+
 def fig_gradcam(out_dir: Path) -> None:
     """Grad-CAM on two tumor slices of the main export, original-trained vs masked-trained models (needs checkpoints)."""
     import torch
@@ -332,7 +388,8 @@ def fig_gradcam(out_dir: Path) -> None:
 
 FIGURES = {"dataset": fig_dataset, "examples": fig_examples, "training_curves": fig_training_curves,
            "f1_box": fig_f1_box, "confusion": fig_confusion, "roc": fig_roc, "pareto": fig_pareto,
-           "reliability": fig_reliability, "external_scores": fig_external_scores}
+           "reliability": fig_reliability, "external_scores": fig_external_scores,
+           "domain_pca": fig_domain_pca, "external_probe": fig_external_probe}
 
 
 def main() -> None:

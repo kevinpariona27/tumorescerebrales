@@ -234,6 +234,19 @@ Se aceptan inclinaciones de gantry de hasta 30°. `src/evaluate_external.py` pun
 
 `D:/datasets/external/cq500/qure.headct.study/` debe contener `reads.csv` y los zips de los estudios negativos. Alcanza con descargar esos zips del torrent. El reporte queda en `results/external/external_report.md`.
 
+### 2.8. Cambio de dominio y sonda lineal externa
+
+`src/domain_shift.py` hace dos análisis exploratorios para explicar el fallo externo:
+
+1. **Clasificador de dominio:** una regresión logística que predice si un corte viene de Kaggle o de las fuentes externas. Usa histogramas de intensidad dentro de la cabeza y características profundas, con CV agrupada por grupo pHash y por paciente.
+2. **Sonda lineal externa:** una regresión logística ajustada sobre los cortes externos, con CV estratificada y agrupada por paciente (5 particiones × 5 repeticiones, `C` elegido por CV interna). Se usan características de ImageNet y de los checkpoints $T_3$ enmascarados (semilla 42, fold 0). La puntuación de cada paciente es la media de sus 3 cortes más altos.
+
+```powershell
+.\.venv\Scripts\python.exe -m src.domain_shift
+```
+
+Las características se guardan en `results/domain_shift/features/` y el reporte en `results/domain_shift/domain_shift_report.md`.
+
 ---
 
 ## 3. Script Principal de Tesis: `src/train_comparison.py`
