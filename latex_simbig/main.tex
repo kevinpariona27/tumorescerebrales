@@ -311,7 +311,16 @@ Los volúmenes se reconstruyeron en cortes de 5 mm, ventana cerebral (nivel 40, 
 Ambos análisis usan las imágenes enmascaradas y dos codificadores congelados por arquitectura: los pesos de ImageNet y los modelos $T_3$ enmascarados de la semilla 42 y la partición 0.
 \begin{itemize}
     \item \textbf{Clasificador de dominio:} una regresión logística predice si un corte proviene de Kaggle (4,615) o de las fuentes externas (7,984 cortes). Se evalúa con validación cruzada de 5 particiones, agrupada por grupo de \textit{hash} perceptual en Kaggle y por paciente en los datos externos. Como entrada se usan histogramas de intensidad dentro de la cabeza (32 intervalos) o las características profundas.
-    \item \textbf{Sonda lineal externa:} una regresión logística con regularización L2 y pesos de clase balanceados se ajusta sobre los cortes externos, con validación cruzada estratificada y agrupada por paciente (5 particiones $\times$ 5 repeticiones). El parámetro de regularización se elige en una validación cruzada interna agrupada, y la puntuación del paciente es la media de sus tres cortes más altos. La cohorte principal es la de Sun Yat-sen (100 tumores frente a 20 cerebrovasculares del mismo hospital); la que añade CQ500 se informa solo como referencia, porque la sonda puede aprender el centro.
+    \item \textbf{Sonda lineal externa:} una regresión logística con regularización L2 y pesos de clase balanceados se ajusta sobre los cortes externos, con validación cruzada estratificada y agrupada por paciente (5 particiones $\times$ 5 repeticiones). El parámetro de regularización se elige en una validación cruzada interna agrupada, y la puntuación del paciente es la media de sus tres cortes más altos. La cohorte principal es la de Sun Yat-sen (100 tumores frente a 20 cerebrovasculares del mismo hospital); la que añade CQ500 se informa solo como referencia, porque la sonda puede aprender el centro. Como controles, la misma sonda se ajusta sobre el histograma de intensidad de la cabeza (32 intervalos) y sobre codificadores de inicialización aleatoria (semilla fija), que no contienen conocimiento visual aprendido.
+\end{itemize}
+
+\subsection{Análisis de Robustez (exploratorios)}
+Para separar el atajo de otras explicaciones se añadieron cuatro análisis \textit{post hoc}, todos sobre $T_3$ con las tasas de aprendizaje ya elegidas:
+\begin{itemize}
+    \item \textbf{Casi duplicados:} se listan los grupos de \textit{hash} perceptual ($d \leq 4$) que contienen ambas clases, y se estratifican las predicciones de prueba enmascaradas según si cada imagen tiene un vecino en su entrenamiento a distancia $d \leq 6$.
+    \item \textbf{Modelo solo-fondo:} se invierte la máscara (se anula la cabeza, dilatada un 1.5\% del lado para no dejar su borde) y se entrena con la misma partición (semilla 42, 5 particiones). Lo que queda es el texto incrustado, la camilla, los artefactos de exportación y la silueta de la cabeza.
+    \item \textbf{Exclusión por exportación (LOEO):} se entrena con imágenes enmascaradas de una sola exportación ($640 \times 640$ JPG, con validación agrupada) y se evalúa por separado en las demás ($512 \times 512$ PNG, $512 \times 512$ JPG y otras), tras retirar toda imagen cuyo grupo aparece en el entrenamiento (3 semillas).
+    \item \textbf{Armonización de intensidad:} los píxeles de la cabeza de cada corte externo se llevan, por igualación de la función de distribución acumulada, a la distribución de intensidad de la cabeza en Kaggle (referencia construida solo con Kaggle, sin etiquetas externas), y se reevalúan los mismos modelos con el protocolo externo sin cambios.
 \end{itemize}
 
 % =========================================================================
@@ -502,7 +511,7 @@ Las imágenes externas son fácilmente distinguibles de las del banco. Con solo 
 \label{fig:pca}
 \end{figure}
 
-La sonda lineal ajustada con datos externos sí discrimina (Tabla~\ref{tab:sonda} y Figura~\ref{fig:sonda}). En la cohorte de Sun Yat-sen, el AUROC por paciente pasa de 0.47--0.57 del modelo sin ajuste a 0.75--0.90 con la sonda; el mejor resultado es el de RepViT sobre ImageNet (0.90, IC 95\% $[0.84, 0.95]$). Las características ajustadas en Kaggle no superan de forma sistemática a las de ImageNet: mejoran en ResNet18 y SHViT y empeoran en MobileNetV4, RepViT y MobileNetV3. Al añadir los normales de CQ500 el AUROC sube a 0.92--0.96, pero esa cifra mezcla el efecto del centro.
+La sonda lineal ajustada con datos externos sí discrimina (Tabla~\ref{tab:sonda} y Figura~\ref{fig:sonda}). En la cohorte de Sun Yat-sen, el AUROC por paciente pasa de 0.47--0.57 del modelo sin ajuste a 0.75--0.90 con la sonda; el mejor resultado es el de RepViT sobre ImageNet (0.90, IC 95\% $[0.84, 0.95]$). Las características ajustadas en Kaggle no superan de forma sistemática a las de ImageNet: mejoran en ResNet18 y SHViT y empeoran en MobileNetV4, RepViT y MobileNetV3. Al añadir los normales de CQ500 el AUROC sube a 0.92--0.96, pero esa cifra mezcla el efecto del centro: con codificadores aleatorios llega a 0.87--0.91. En la cohorte de Sun Yat-sen, los controles quedan por debajo: el histograma alcanza 0.67 [0.54, 0.79] y los codificadores aleatorios, de 0.48 a 0.68. Los intervalos se solapan en parte con los de las características preentrenadas, porque solo hay 20 negativos. Los codificadores aleatorios también separan Kaggle de las fuentes externas (AUROC 0.95--0.98), de modo que el cambio de dominio no requiere características aprendidas para detectarse.
 
 \begin{table}[h]
 \centering
@@ -529,6 +538,34 @@ ResNet18 & 0.75 [0.60, 0.87] & 0.88 [0.81, 0.94] \\
 \label{fig:sonda}
 \end{figure}
 
+\subsection{Análisis de Robustez}
+\noindent\textit{Casi duplicados.} Hay 16 grupos (456 imágenes) con ambas clases. En uno de ellos la distancia mínima entre clases es 0, es decir, la misma imagen aparece como sana y como tumor; en los demás es 2 (5 grupos) o 4 (10 grupos), y la inspección visual muestra mayormente cortes distintos encadenados por el \textit{hash}. Cerca del 24\% de las imágenes de prueba tiene un vecino de entrenamiento a $d \leq 6$, pero su $F_1$ no es mayor: la diferencia entre imágenes sin y con vecino va de $-0.002$ a $+0.006$, con y sin máscara. Los casi duplicados no inflan el desempeño interno.
+
+\noindent\textit{Modelo solo-fondo.} Sin ver la cabeza, los cinco modelos alcanzan un $F_1$ macro de 0.929 a 0.941 y un AUROC de 0.978 a 0.989 (Tabla~\ref{tab:robustez}), muy por encima del clasificador de metadatos (exactitud balanceada 0.643) y cerca de los modelos enmascarados (0.967--0.983). Lo que está fuera del cráneo basta para separar las clases del banco. Como la silueta de la cabeza queda visible, este resultado no distingue entre artefactos de adquisición y forma o nivel del corte, pero ninguna de las dos es la lesión.
+
+\noindent\textit{Exclusión por exportación.} Al entrenar con una sola exportación y evaluar en las otras, el AUROC cae de 0.93--0.97 a 0.73--0.86 en las PNG de $512 \times 512$ y a 0.66--0.76 en las demás. La especificidad es la más afectada (0.09 a 0.75), y el $F_1$ macro queda entre 0.42 y 0.66 en esos dos grupos. En las JPG de $512 \times 512$ el AUROC va de 0.66 a 0.97, pero solo hay 7 tumores. Las mismas imágenes de una exportación, que se clasifican casi sin error cuando el entrenamiento incluye su formato, dejan de hacerlo cuando no lo incluye. Además, al retirar los grupos compartidos se pierden 110 de las 227 JPG de $512 \times 512$, lo que indica que los mismos estudios se exportaron en más de un formato.
+
+\begin{table}[h]
+\centering
+\caption{Robustez de $T_3$. Solo fondo: cabeza anulada (semilla 42, 5 particiones). LOEO: AUROC al entrenar solo con la exportación $640 \times 640$ JPG (3 semillas); entre paréntesis, el AUROC del mismo subgrupo en la validación cruzada agrupada con todas las exportaciones.}
+\label{tab:robustez}
+\fontsize{7.5}{9.2}\selectfont
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Solo fondo}} & \multicolumn{2}{c}{\textbf{LOEO, AUROC}} \\
+\textbf{Modelo} & $F_1$ & \textbf{AUROC} & \textbf{PNG 512} & \textbf{Otras} \\
+\midrule
+MobileNetV4 & 0.929 & 0.981 & 0.73 (0.95) & 0.72 (0.94) \\
+RepViT & 0.937 & 0.985 & 0.84 (0.96) & 0.73 (0.96) \\
+SHViT & 0.930 & 0.978 & 0.79 (0.93) & 0.76 (0.93) \\
+MobileNetV3 & 0.941 & 0.989 & 0.84 (0.97) & 0.72 (0.95) \\
+ResNet18 & 0.932 & 0.980 & 0.86 (0.95) & 0.66 (0.96) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\noindent\textit{Armonización de intensidad.} Llevar la intensidad de la cabeza externa a la distribución de Kaggle no recupera la discriminación. Con el conjunto de 3 semillas, el AUROC frente a los negativos del mismo hospital queda entre 0.48 y 0.56 (con intervalos que incluyen 0.5), la sensibilidad entre 0.98 y 1.00 y la especificidad en 0.00. La diferencia de intensidad no basta para explicar el fallo externo, aunque la igualación también amplifica el ruido de textura de la CT externa, de rango estrecho, por lo que no la elimina como factor.
+
 % =========================================================================
 \section{Discusión}
 % =========================================================================
@@ -537,18 +574,19 @@ ResNet18 & 0.75 [0.60, 0.87] & 0.88 [0.81, 0.94] \\
 
 \noindent\textbf{Por qué falla la generalización.} La validación externa indica que lo aprendido en el banco no es un detector de tumores transferible. Tres mecanismos lo explican de forma compatible:
 \begin{enumerate}
-    \item \textbf{Confusión por fuente:} cada clase del banco proviene, en distinta proporción, de exportaciones distintas, como muestra el clasificador de metadatos. Los modelos pueden aprender el estilo de la fuente en lugar de la lesión, como en radiografía de tórax (Zech et al., 2018; DeGrave et al., 2021).
+    \item \textbf{Confusión por fuente:} cada clase del banco proviene, en distinta proporción, de exportaciones distintas, como muestra el clasificador de metadatos. Los modelos pueden aprender el estilo de la fuente en lugar de la lesión, como en radiografía de tórax (Zech et al., 2018; DeGrave et al., 2021). Dos análisis lo respaldan: un modelo que solo ve el exterior de la cabeza alcanza un AUROC de 0.98, y al excluir una exportación del entrenamiento el AUROC en ella cae hasta 0.66--0.86.
     \item \textbf{Atajos dentro de la imagen:} el texto incrustado es uno, y el enmascarado lo elimina, pero no puede eliminar diferencias de ventana, contraste o reconstrucción dentro del cráneo.
-    \item \textbf{Cambio de dominio:} los cortes externos se reconstruyeron con un protocolo propio que no necesariamente coincide con el del banco, cuyo origen no está documentado. El clasificador de dominio confirma este mecanismo: incluso el histograma de intensidad separa ambas fuentes (AUROC 0.91).
+    \item \textbf{Cambio de dominio:} los cortes externos se reconstruyeron con un protocolo propio que no necesariamente coincide con el del banco, cuyo origen no está documentado. El clasificador de dominio confirma este mecanismo: incluso el histograma de intensidad separa ambas fuentes (AUROC 0.91). Sin embargo, igualar la intensidad no recupera la discriminación (AUROC 0.48--0.56), por lo que el cambio de dominio no se reduce al histograma.
 \end{enumerate}
 
-La sonda lineal muestra que el fallo no se debe a que la CT externa carezca de información. Con un clasificador lineal ajustado en su propio dominio, las mismas características discriminan tumores con AUROC de hasta 0.90. Lo que no se transfiere es la frontera de decisión aprendida en el banco. Que el ajuste en Kaggle no mejore las características frente a ImageNet indica, además, que el banco no enseña rasgos tumorales más útiles que los genéricos.
+La sonda lineal muestra que el fallo no se debe a que la CT externa carezca de información. Con un clasificador lineal ajustado en su propio dominio, las mismas características discriminan tumores con AUROC de hasta 0.90, por encima del histograma de intensidad (0.67) y de codificadores aleatorios (0.48--0.68), aunque con intervalos que se solapan en parte. Lo que no se transfiere es la frontera de decisión aprendida en el banco. Que el ajuste en Kaggle no mejore las características frente a ImageNet indica, además, que el banco no enseña rasgos tumorales más útiles que los genéricos.
 
 \noindent\textbf{Implicaciones.} Un $F_1$ de 0.98 en un banco de cortes recopilados de la web no es evidencia de utilidad clínica, y no debería usarse para elegir un modelo para un hospital como el de Ayacucho. El resultado de la sonda sugiere una ruta práctica: usar redes ligeras preentrenadas como extractores y ajustar el clasificador con estudios del propio hospital, validando siempre con pacientes que no participaron en el ajuste.
 
 \noindent\textbf{Limitaciones.}
 \begin{itemize}
-    \item El banco no tiene identificadores de paciente; los grupos por \textit{hash} perceptual aproximan, pero no garantizan, la separación por paciente.
+    \item El banco no tiene identificadores de paciente; los grupos por \textit{hash} perceptual aproximan, pero no garantizan, la separación por paciente. Los mismos estudios aparecen exportados en más de un formato, y en un grupo la misma imagen figura en ambas clases.
+    \item Las etiquetas del banco no fueron revisadas por un radiólogo; en la inspección de los grupos con ambas clases, algunos cortes etiquetados como tumor parecen mostrar otra patología, como hematomas. Esto amenaza la validez de constructo de la clase tumor.
     \item Los tumores externos provienen de un solo hospital y son mayoritariamente extraaxiales o de la base del cráneo, lo que puede diferir de la composición del banco.
     \item Solo hay 20 negativos del mismo hospital, por lo que los intervalos de su AUROC son amplios.
     \item En la sonda externa, los negativos son pacientes con enfermedad cerebrovascular, no sujetos sanos, y los tumores son de tipos concretos; la sonda podría aprender diferencias entre esas patologías además de la presencia de tumor. Su resultado indica que hay señal discriminable, no un desempeño clínico.
@@ -559,7 +597,7 @@ La sonda lineal muestra que el fallo no se debe a que la CT externa carezca de i
 \section{Conclusiones}
 % =========================================================================
 
-Respondiendo a la pregunta V2 en su orden: con validación sin fuga y fondo enmascarado, RepViT obtiene el mayor $F_1$ macro de las tres arquitecturas (0.983), pero su ventaja sobre MobileNetV4 no es significativa con la $t$ corregida ($H_{1a}$ no apoyada; McNemar, secundaria, sí la detecta), y SHViT tampoco lo supera ($H_{1b}$ refutada). MobileNetV4 cumple el umbral de 5 ms, es más rápido que RepViT y SHViT y está en su frontera de Pareto ($H_{2a}$ a $H_{2c}$), pero ResNet18 lo domina. En cuanto a la generalización, ningún modelo discrimina a 340 pacientes externos: el banco contiene atajos y sus imágenes son estadísticamente distintas de las externas. Una sonda lineal ajustada con datos externos alcanza un AUROC de hasta 0.90, por lo que la información existe y lo que falla es la transferencia desde el banco. Las diferencias entre arquitecturas medidas en este banco no son, por tanto, diferencias de desempeño clínico. Como trabajo futuro se propone ajustar los modelos con estudios del Hospital Regional de Ayacucho y validarlos prospectivamente en él.
+Respondiendo a la pregunta V2 en su orden: con validación sin fuga y fondo enmascarado, RepViT obtiene el mayor $F_1$ macro de las tres arquitecturas (0.983), pero su ventaja sobre MobileNetV4 no es significativa con la $t$ corregida ($H_{1a}$ no apoyada; McNemar, secundaria, sí la detecta), y SHViT tampoco lo supera ($H_{1b}$ refutada). MobileNetV4 cumple el umbral de 5 ms, es más rápido que RepViT y SHViT y está en su frontera de Pareto ($H_{2a}$ a $H_{2c}$), pero ResNet18 lo domina. En cuanto a la generalización, ningún modelo discrimina a 340 pacientes externos: el banco contiene atajos (un modelo que solo ve el exterior de la cabeza alcanza un AUROC de 0.98, y excluir una exportación del entrenamiento lo reduce hasta 0.66), sus imágenes son estadísticamente distintas de las externas, y armonizar la intensidad no corrige el fallo. Una sonda lineal ajustada con datos externos alcanza un AUROC de hasta 0.90, por lo que la información existe y lo que falla es la transferencia desde el banco. Las diferencias entre arquitecturas medidas en este banco no son, por tanto, diferencias de desempeño clínico. Como trabajo futuro se propone ajustar los modelos con estudios del Hospital Regional de Ayacucho y validarlos prospectivamente en él.
 
 % =========================================================================
 \section*{Declaraciones}

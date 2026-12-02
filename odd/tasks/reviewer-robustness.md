@@ -25,11 +25,11 @@ Review priority list accepted by the user ("Sí, los de prioridad"):
 | ID | Specs | Route | Status | Commit |
 |----|-------|-------|--------|--------|
 | T1 | S1 | inline | done | (this commit) |
-| T2 | S2 | inline (code) + background GPU run | running | |
-| T3 | S3 | inline (code) + background GPU run | queued after T2 | |
-| T4 | S4 | inline | slices harmonized; GPU eval queued | |
-| T5 | S5 | inline | running (CPU) | |
-| T6 | S6 | inline | pending | |
+| T2 | S2 | inline (code) + background GPU run | done | |
+| T3 | S3 | inline (code) + background GPU run | done | |
+| T4 | S4 | inline | done | |
+| T5 | S5 | inline | done | fad747d (code) |
+| T6 | S6 | inline | done | |
 
 Route evidence: one coherent experiment set on shared training code; no parallel writer reason. GPU forecast: S2 25 runs + S3 15 runs at ~6 min/run, about 4 h, run in background.
 
@@ -42,4 +42,8 @@ Route evidence: one coherent experiment set on shared training code; no parallel
 - L6 Background-only first run leaked a faint head edge? Inspection: the remaining arc is the scanner head holder (true background); added a 1.5% dilation margin anyway, cleared partial runs, relaunched into results/robustness/background_only. Pre-fix fold 0 MobileNetV4: F1 0.939, AUROC 0.982 (discarded).
 - L7 Harmonization: CDF matching aligns intensity but amplifies texture noise of the narrow-band external CT; declare as limitation.
 - L8 (2026-12-02) User: "t corregida primaria". Paper: corrected t-test is the primary inference for H1 (H1a now "No apoyada", p=0.090), McNemar secondary with pooling caveat, ANOVA/Friedman descriptive, "preregistrada" replaced by "propuesta aprobada"; declared as post-hoc deviation. Builds with latexmk. Remaining T6: integrate S2-S5 results.
+- L9 T5 result (SYSU, 100 tumors vs 20 cerebrovascular, patient AUROC [95% CI]): histogram 0.67 [0.54, 0.79]; random encoders 0.48-0.68; ImageNet 0.75-0.90; Kaggle 0.76-0.88 (ImageNet/Kaggle reproduce the paper). Pretrained features beat both controls, but CIs partly overlap (n=20 negatives). Cohort "all" (+CQ500) is site-confounded: random encoders reach 0.87-0.91. Domain classifier: random encoders 0.95-0.98, so domain separation needs no learned features.
 - L2 Repo map: per-run JSONs carry test_probs/test_labels/test_paths; masked checkpoints only for fold 0 (3 seeds x 5 models); export id derivable via clinical.metadata_subgroup; external manifests in D:/datasets/external/prepared.
+- L10 T2 result (background-only, seed 42, 5 folds): F1 macro 0.929-0.941, AUROC 0.978-0.989 for all 5 models, far above the metadata classifier (0.643). Head silhouette stays visible, so it cannot separate acquisition artefacts from slice level/shape; neither is the lesion.
+- L11 T3 result (LOEO, 3 seeds): AUROC 0.73-0.86 on 512 PNG (grouped CV 0.93-0.97) and 0.66-0.76 on "other" (0.93-0.96); specificity 0.09-0.75, F1 0.42-0.66. 512 JPG has only 7 tumors (AUROC 0.66-0.97). Paper: methods, results (tab:robustez), discussion and limitations updated; harmonization pending.
+- L12 T4 result (harmonized external, 3-seed ensemble, top3): AUROC vs same-hospital cerebrovascular 0.48-0.56 (CIs include 0.5), sensitivity 0.98-1.00, specificity 0.00. Intensity harmonization does not recover discrimination. Paper: results, discussion (mechanism 3) and conclusion updated.
