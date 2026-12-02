@@ -79,7 +79,7 @@
 El cerebro humano coordina la totalidad de las funciones cognitivas, motoras y autonómicas del organismo mediante una densa red neuronal sináptica (Mathivanan et al., 2024). No obstante, su homeostasis puede verse alterada de manera devastadora por la aparición de neoplasias intracraneales.
 
 \subsection{Concepto Clínico y Neuropatológico de Tumor Cerebral}
-Desde la perspectiva biomédica y oncológica, un tumor cerebral se define como una proliferación celular anormal y desregulada dentro de la cavidad craneal, originada por la pérdida de los mecanismos de control genético del ciclo celular y la inhibición patológica de la apoptosis (Ghasemi et al., 2025). Estas masas se dividen en dos categorías principales:
+Desde la perspectiva biomédica y oncológica, un tumor cerebral es una masa originada por el crecimiento celular anormal dentro de la cavidad craneal (Ghasemi et al., 2025). Estas masas se dividen en dos categorías principales:
 \begin{enumerate}
     \item \textbf{Tumores primarios:} Originados directamente a partir de las células del sistema nervioso central o de sus cubiertas membranosas. Incluyen los gliomas (astrocitomas, glioblastomas, oligodendrogliomas) derivados de la glía; los meningiomas, originados en las capas aracnoideas; y los adenomas hipofisarios, localizados en la glándula pituitaria.
     \item \textbf{Tumores secundarios o metastásicos:} Consecuencia de la siembra hematógena de células cancerosas provenientes de neoplasias primarias extracraneales (pulmón, mama, colon o melanoma).
@@ -160,7 +160,7 @@ El aprendizaje profundo y la transferencia de aprendizaje han demostrado alta ef
 \midrule
 Mathivanan et al. & 2024 & MRI, 4 clases & ResNet152, VGG19, DenseNet169, MobileNetV3 & Superioridad de redes compactas (MobileNetV3: 99.75\%) sobre modelos densos. & Confinado a MRI. \\
 \addlinespace[2pt]
-Ghasemi et al. & 2025 & CT, 4 clases & LBP + HOG + AlexNet + ResNet50 + MLP & Pipeline híbrido en CT con 94.82\% de exactitud. & Descriptores artesanales; sin optimización extremo a extremo. \\
+Ghasemi et al. & 2025 & Radiopaedia (1,388 CT, 4 clases) & LBP + HOG + AlexNet + ResNet50 + MLP & Pipeline híbrido en CT con 94.82\% de exactitud. & Descriptores artesanales; sin optimización extremo a extremo. \\
 \addlinespace[2pt]
 Chilamkurthy et al. & 2018 & CT de cabeza multicéntrica (CQ500) & Redes profundas para hallazgos críticos & Validación externa en una cohorte independiente con lectura de tres radiólogos. & No aborda tumores cerebrales. \\
 \addlinespace[2pt]
@@ -254,7 +254,7 @@ El banco reúne exportaciones de tamaño y formato distintos, y la proporción d
 \end{figure}
 
 \subsection{Modelos y Tratamientos}
-Se usaron los pesos de ImageNet de \texttt{timm}: MobileNetV4-Conv-Small (2.5 M de parámetros), RepViT-M1 (4.7 M), SHViT-S1 (6.0 M), MobileNetV3-Large (4.2 M) y ResNet18 (11.2 M) (Qin et al., 2024; Wang et al., 2024; Wei et al., 2024; Howard et al., 2019). En $T_1$ se entrena una regresión logística con regularización L2 sobre las características congeladas, con el parámetro de regularización elegido en la validación. En $T_2$ se descongela el 25\% final de los grupos de capas más el clasificador. En $T_3$ se entrena la red completa. La línea base híbrida reimplementa el esquema de Ghasemi et al. (2025).
+Se usaron los pesos de ImageNet de \texttt{timm}: MobileNetV4-Conv-Small (2.5 M de parámetros), RepViT-M1 (4.7 M), SHViT-S1 (6.0 M), MobileNetV3-Large (4.2 M) y ResNet18 (11.2 M) (Qin et al., 2024; Wang et al., 2024; Yun y Ro, 2024; Howard et al., 2019). En $T_1$ se entrena una regresión logística con regularización L2 sobre las características congeladas, con el parámetro de regularización elegido en la validación. En $T_2$ se descongela el 25\% final de los grupos de capas más el clasificador. En $T_3$ se entrena la red completa. La línea base híbrida reimplementa el esquema de Ghasemi et al. (2025).
 
 \subsection{Entrenamiento}
 Las imágenes se redimensionaron a $224 \times 224$ y se aumentaron con rotación ($\pm 15^\circ$), volteo horizontal y variación de brillo y contraste. Se usó AdamW (decaimiento de pesos $10^{-4}$), lote de 32, programación coseno, un máximo de 20 épocas y parada temprana con paciencia 5 sobre la validación. La tasa de aprendizaje se eligió una vez por modelo y tratamiento entre $\{10^{-4}, 3 \times 10^{-4}, 10^{-3}\}$, usando la validación de la semilla 42 y la partición 0, sin consultar la prueba. En total se entrenaron 15 modelos por cada combinación de modelo y tratamiento.
@@ -488,7 +488,7 @@ En validación interna sin fuga, RepViT supera a MobileNetV4 según la prueba de
 \setlength{\parskip}{0pt}
 
 \bibitem{almadhor2026}
-Almadhor, A., Alsubai, S., Ben Aoun, N., et al. (2026). Bridging modalities: a deep learning framework for brain tumor classification via CT-MRI integration and model fusion. \textit{Frontiers in Computational Neuroscience}. \url{https://doi.org/10.3389/fncom.2026.1798561}
+Almadhor, A., Alsubai, S., Ben Aoun, N., Al Hejaili, A., Salhi, A., Alsubait, T., \& Hamad Aljahani, F. (2026). Bridging modalities: a deep learning framework for brain tumor classification via CT-MRI integration and model fusion. \textit{Frontiers in Computational Neuroscience}, 20, 1798561. \url{https://doi.org/10.3389/fncom.2026.1798561}
 
 \bibitem{bray2024}
 Bray, F., Laversanne, M., Sung, H., Ferlay, J., Siegel, R. L., Soerjomataram, I., \& Jemal, A. (2024). Global cancer statistics 2022: GLOBOCAN estimates of incidence and mortality worldwide for 36 cancers in 185 countries. \textit{CA: A Cancer Journal for Clinicians}, 74(3), 229--263.
@@ -512,16 +512,16 @@ Dietterich, T. G. (1998). Approximate statistical tests for comparing supervised
 Dirección Regional de Salud de Ayacucho [DIRESA Ayacucho]. (2023). \textit{Análisis de Situación de Salud (ASIS) de la Región Ayacucho}. Gobierno Regional de Ayacucho.
 
 \bibitem{esfahani2026}
-Esfahani, M. J., Jalili, et al. (2026). NeXtSwin-X: dual-branch cross-attention fusion of ConvNeXt and Swin Transformer for accurate brain tumor classification from MRI and CT. \textit{Scientific Reports}. \url{https://doi.org/10.1038/s41598-026-50158-1}
+Esfahani, A. N., Jalili, A., \& Sajedi, H. (2026). NeXtSwin-X: dual-branch cross-attention fusion of ConvNeXt and Swin Transformer for accurate brain tumor classification from MRI and CT. \textit{Scientific Reports}, 16, 19959. \url{https://doi.org/10.1038/s41598-026-50158-1}
 
 \bibitem{geirhos2020}
 Geirhos, R., Jacobsen, J.-H., Michaelis, C., Zemel, R., Brendel, W., Bethge, M., \& Wichmann, F. A. (2020). Shortcut learning in deep neural networks. \textit{Nature Machine Intelligence}, 2, 665--673. \url{https://doi.org/10.1038/s42256-020-00257-z}
 
 \bibitem{ghasemi2025}
-Ghasemi, R., Islam, N., Bayat, S., Shabir, M., Rahman, S., Amin, F., de la Torre, I., Kuc Castilla, Á., \& Ramírez Vargas García, D. L. (2025). Detection and classification of brain tumor using a hybrid learning model in CT scan images. \textit{Scientific Reports}, 15, 35085.
+Ghasemi, R., Islam, N., Bayat, S., Shabir, M., Rahman, S., Amin, F., de la Torre, I., Kuc Castilla, Á., \& Ramírez Vargas García, D. L. (2025). Detection and classification of brain tumor using a hybrid learning model in CT scan images. \textit{Scientific Reports}, 15, 35085. \url{https://doi.org/10.1038/s41598-025-18979-8}
 
 \bibitem{gorenshtein2025}
-Gorenshtein, A., Liba, T., \& Goren, A. (2025). Lightweight transfer learning models for multi-class brain tumor classification: glioma, meningioma, pituitary tumors, and no tumor MRI screening. \textit{Journal of Imaging Informatics in Medicine}. \url{https://doi.org/10.1007/s10278-025-01686-1}
+Gorenshtein, A., Liba, T., \& Goren, A. (2025). Lightweight transfer learning models for multi-class brain tumor classification: glioma, meningioma, pituitary tumors, and no tumor MRI screening. \textit{Journal of Imaging Informatics in Medicine}, 39(3), 2309--2318. \url{https://doi.org/10.1007/s10278-025-01686-1}
 
 \bibitem{holm1979}
 Holm, S. (1979). A simple sequentially rejective multiple test procedure. \textit{Scandinavian Journal of Statistics}, 6(2), 65--70.
@@ -539,19 +539,19 @@ McNemar, Q. (1947). Note on the sampling error of the difference between correla
 Nadeau, C., \& Bengio, Y. (2003). Inference for the generalization error. \textit{Machine Learning}, 52(3), 239--281. \url{https://doi.org/10.1023/A:1024068626366}
 
 \bibitem{qin2024}
-Qin, D., Leichner, C., Delakis, M., Fornoni, M., Luo, S., Yang, F., Wang, W., Banbury, C., Cheng, C., Zhang, B., Shen, Y., Chen, B., Vasudevan, V., \& Adam, H. (2024). MobileNetV4 -- Universal models for the mobile ecosystem. \textit{arXiv preprint arXiv:2404.10518}.
+Qin, D., Leichner, C., Delakis, M., Fornoni, M., Luo, S., Yang, F., Wang, W., Banbury, C., Ye, C., Akin, B., Aggarwal, V., Zhu, T., Moro, D., \& Howard, A. (2024). MobileNetV4 -- Universal models for the mobile ecosystem. \textit{arXiv preprint arXiv:2404.10518}.
 
 \bibitem{selvaraju2017}
 Selvaraju, R. R., Cogswell, M., Das, A., Vedantam, R., Parikh, D., \& Batra, D. (2017). Grad-CAM: Visual explanations from deep networks via gradient-based localization. En \textit{Proceedings of the IEEE International Conference on Computer Vision (ICCV)} (pp. 618--626).
 
 \bibitem{wang2024}
-Wang, A., Chen, H., Lin, Z., Pu, J., \& Ding, G. (2024). RepViT: Revisiting mobile CNN from ViT perspective. En \textit{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)} (pp. 15909--15920).
-
-\bibitem{wei2024}
-Wei, Y., Hu, H., Xie, Z., Zheng, Z., Cao, Y., Bao, J., Chen, D., \& Guo, B. (2024). SHViT: Single-Head Vision Transformer with memory efficient macro architecture. En \textit{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)} (pp. 5683--5692).
+Wang, A., Chen, H., Lin, Z., Han, J., \& Ding, G. (2024). RepViT: Revisiting mobile CNN from ViT perspective. En \textit{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)} (pp. 15909--15920).
 
 \bibitem{yao2025}
 Yao, S., Tan, Y., Wang, J., et al. (2025). \textit{A paired head CT-MRI dataset for cross-modality image synthesis} [Conjunto de datos]. Zenodo. \url{https://doi.org/10.5281/zenodo.17486320}
+
+\bibitem{yun2024}
+Yun, S., \& Ro, Y. (2024). SHViT: Single-Head Vision Transformer with memory efficient macro design. En \textit{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)} (pp. 5756--5767).
 
 \bibitem{zech2018}
 Zech, J. R., Badgeley, M. A., Liu, M., Costa, A. B., Titano, J. J., \& Oermann, E. K. (2018). Variable generalization performance of a deep learning model to detect pneumonia in chest radiographs: A cross-sectional study. \textit{PLOS Medicine}, 15(11), e1002683. \url{https://doi.org/10.1371/journal.pmed.1002683}
