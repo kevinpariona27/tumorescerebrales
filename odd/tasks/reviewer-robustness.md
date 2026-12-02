@@ -1,0 +1,44 @@
+# Reviewer robustness experiments
+
+Objective: run the prioritized experiments from the Q1-style review of the paper so the shortcut / generalization claim is isolated from alternatives.
+Branch: feat/reviewer-robustness. Delivery: ask-on-risk. Tests: `.\.venv\Scripts\python.exe -m unittest discover -s tests -t .`
+
+## Specs
+
+Review priority list accepted by the user ("Sí, los de prioridad"):
+
+> 1. Reportar ítems 1–2 + sensibilidad d≤6.
+> 2. Leave-one-export-out y modelo solo-fondo.
+> 3. Armonización de intensidad en externos.
+> 4. Controles de la sonda (histograma, encoder aleatorio).
+> 5. Unificar prueba primaria.
+
+- S1 (P1) List the 16 label-conflicting pHash groups (d<=4) with paths and a contact sheet for visual inspection. Post-hoc sensitivity: F1 macro and AUROC of the masked T3 test predictions stratified by the minimum Hamming distance from each test image to its fold's training set (no neighbor at d<=6 vs neighbor at d<=6), per model over the 15 runs. No retraining.
+- S2 (P2a) Background-only model: same T3 protocol and LRs as the masked grid, but the head is blacked out and only the outside is kept. 5 models, seed 42, folds 0-4. Report F1 macro / AUROC against the metadata classifier (balanced accuracy 0.643) and chance.
+- S3 (P2b) Leave-one-export-out: masked T3 trained on the 640x640 JPG export only (group-aware train/val), tested on each other export (512x512 PNG, 512x512 JPG, other) separately. 5 models, seeds 42/1337/2024. Compare with the per-export AUROC of the in-distribution grouped-CV masked predictions. Test images whose pHash group appears in training are excluded.
+- S4 (P3) External intensity harmonization: map head pixels of each external slice to the pooled Kaggle head-intensity distribution (CDF matching, reference built from Kaggle only, no external labels). Re-evaluate the existing masked T3 checkpoints with the unchanged external protocol (top-3 patient score, threshold 0.5).
+- S5 (P4) Linear-probe controls: run the external probe also on head-histogram features and on randomly initialized encoders (fixed seed), next to the ImageNet and Kaggle encoders.
+- S6 (P5) Paper: one primary inferential test for H1, McNemar pooling caveat, ANOVA dependence caveat, "preregistered" wording, and the new results (S1-S5). Primary-test choice is a user decision, asked after results.
+
+## Tasks
+
+| ID | Specs | Route | Status | Commit |
+|----|-------|-------|--------|--------|
+| T1 | S1 | inline | done | (this commit) |
+| T2 | S2 | inline (code) + background GPU run | running | |
+| T3 | S3 | inline (code) + background GPU run | queued after T2 | |
+| T4 | S4 | inline | slices harmonized; GPU eval queued | |
+| T5 | S5 | inline | running (CPU) | |
+| T6 | S6 | inline | pending | |
+
+Route evidence: one coherent experiment set on shared training code; no parallel writer reason. GPU forecast: S2 25 runs + S3 15 runs at ~6 min/run, about 4 h, run in background.
+
+## Log
+
+- L1 (2026-12-02) User: "Sí, los de prioridad" (accepting the prioritized list in Specs).
+- L3 T1 result: 16 label-conflicting groups (456 images); closest cross-label pHash distance 0 in 1 group (g697, same study in both classes), 2 in 5, 4 in 10. Visual check: most pairs are different slices/patients chained by pHash, not label noise; several "tumor" slices look like non-tumor pathology (hematoma) -> needs radiologist review, report as construct-validity threat.
+- L4 T1 result: ~24% of test images (218.5/923 per run) have a train neighbor at d<=6; F1 far minus near = -0.002..+0.006 (masked and original), so near-duplicates do not inflate internal F1.
+- L5 LOEO split: removing groups shared with the 640x640 JPG export drops 110/227 images of the 512x512 JPG export -> the same studies were exported in more than one format. Test: 512 jpg 117 (7 tumor), 512 png 368 (56 tumor), other 260 (135 tumor).
+- L6 Background-only first run leaked a faint head edge? Inspection: the remaining arc is the scanner head holder (true background); added a 1.5% dilation margin anyway, cleared partial runs, relaunched into results/robustness/background_only. Pre-fix fold 0 MobileNetV4: F1 0.939, AUROC 0.982 (discarded).
+- L7 Harmonization: CDF matching aligns intensity but amplifies texture noise of the narrow-band external CT; declare as limitation.
+- L2 Repo map: per-run JSONs carry test_probs/test_labels/test_paths; masked checkpoints only for fold 0 (3 seeds x 5 models); export id derivable via clinical.metadata_subgroup; external manifests in D:/datasets/external/prepared.

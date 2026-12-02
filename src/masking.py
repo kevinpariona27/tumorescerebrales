@@ -32,3 +32,27 @@ def apply_mask(image: Image.Image, mask: np.ndarray) -> Image.Image:
 def mask_background(image: Image.Image) -> Image.Image:
     """RGB image with everything outside the head set to black."""
     return apply_mask(image, head_mask(np.asarray(image.convert("L"))))
+
+
+MASK_MODES = ("none", "head", "background")
+# The head mask stops short of the faint anti-aliased skull edge; for the
+# background-only probe the mask is dilated by this share of the image side
+# (3 px at 224) so no head outline leaks into the "outside".
+BACKGROUND_MARGIN_FRACTION = 0.015
+
+
+def apply_mask_mode(image: Image.Image, mode: str) -> Image.Image:
+    """``none`` keeps the image, ``head`` keeps only the head, ``background`` keeps only the outside.
+
+    ``background`` is the shortcut probe: a model trained on it can only use
+    burned-in text, bed, export artefacts and the head silhouette.
+    """
+    if mode not in MASK_MODES:
+        raise ValueError(f"mask mode must be one of {MASK_MODES}, got {mode!r}")
+    if mode == "none":
+        return image
+    mask = head_mask(np.asarray(image.convert("L")))
+    if mode == "head":
+        return apply_mask(image, mask)
+    margin = max(1, int(round(BACKGROUND_MARGIN_FRACTION * min(mask.shape))))
+    return apply_mask(image, ~ndimage.binary_dilation(mask, iterations=margin))

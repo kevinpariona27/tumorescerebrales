@@ -36,7 +36,8 @@ from src.masking import head_mask
 from src.train_comparison import MODELS_CATALOG, BrainTumorCTDataset, get_data_transforms
 
 MODELS = ["mobilenetv4", "repvit", "shvit", "mobilenetv3", "resnet18"]
-ENCODERS = ("imagenet", "kaggle")
+ENCODERS = ("imagenet", "kaggle", "random")
+RANDOM_ENCODER_SEED = 0
 C_GRID = (1e-4, 1e-3, 1e-2, 1e-1, 1.0)
 KAGGLE_CKPT = "results/masked_ckpt/group_cv/seed42/t3_full/fold0/checkpoints/best_{model}.pt"
 
@@ -127,7 +128,13 @@ def _encoder(kind: str, model_key: str) -> torch.nn.Module:
     timm_id = MODELS_CATALOG[model_key]["timm_id"]
     if kind == "imagenet":
         return timm.create_model(timm_id, pretrained=True, num_classes=0)
-    net = timm.create_model(timm_id, pretrained=False, num_classes=2)
+    if kind == "random":
+        # Control for the probe: same architecture, no learned features, fixed init.
+        torch.manual_seed(RANDOM_ENCODER_SEED)
+        return timm.create_model(timm_id, pretrained=False, num_classes=0)
+    if kind != "kaggle":
+        raise ValueError(f"unknown encoder kind {kind!r}")
+    net =timm.create_model(timm_id, pretrained=False, num_classes=2)
     net.load_state_dict(torch.load(resolve_path(KAGGLE_CKPT.format(model=model_key)), map_location="cpu"))
     net.reset_classifier(0)
     return net
@@ -187,13 +194,18 @@ def main() -> None:
     parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--n_boot", type=int, default=2000)
     parser.add_argument("--output_dir", type=str, default="results/domain_shift")
+    parser.add_argument("--encoders", nargs="+", choices=ENCODERS, default=list(ENCODERS),
+                        help="random = randomly initialized encoder (probe control)")
+    parser.add_argument("--feature_dir", type=str, default=None,
+                        help="Feature cache (default: <output_dir>/features)")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
     img_size = int(cfg["data"]["img_size"])
     out_dir = resolve_path(args.output_dir)
-    feat_dir = out_dir / "features"
+    feat_dir = resolve_path(args.feature_dir) if args.feature_dir else out_dir / "features"
     feat_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     images = load_images(cfg, args.manifests)
     images.to_csv(out_dir / "images.csv", index=False)
@@ -203,7 +215,7 @@ def main() -> None:
     print(f"images: kaggle {int((domain == 0).sum())}, external {int(ext_mask.sum())}", flush=True)
 
     feats = {("histogram", "-"): histogram_features(images, img_size, feat_dir)}
-    for kind in ENCODERS:
+    for kind in args.encoders:
         for m in args.models:
             feats[(kind, m)] = deep_features(kind, m, images, img_size, device, feat_dir)
             print(f"features {kind}/{m}: {feats[(kind, m)].shape}", flush=True)
@@ -216,9 +228,8 @@ def main() -> None:
     ext = images[ext_mask].reset_index(drop=True)
     cohorts = {"sysu": (ext.source == "sysu").to_numpy(), "all": np.ones(len(ext), dtype=bool)}
     probe_rows, patient_tables = [], []
+    # The histogram probe is a control: intensity alone, no learned features.
     for (kind, m), X in feats.items():
-        if kind == "histogram":
-            continue
         Xe = X[ext_mask]
         for cohort, sel in cohorts.items():
             out = external_probe(Xe[sel], ext[sel].reset_index(drop=True), n_repeats=args.repeats)
