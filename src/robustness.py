@@ -125,3 +125,26 @@ def match_to_reference(gray: np.ndarray, mask: np.ndarray, ref_q: np.ndarray,
     lut = np.clip(np.rint(np.interp(cdf, levels, ref_q)), 0, 255).astype(np.uint8)
     out[mask] = lut[vals]
     return out
+
+
+def hanley_mcneil_se(auc: float, n_pos: int, n_neg: int) -> float:
+    """Standard error of an AUROC estimate (Hanley & McNeil, 1982)."""
+    q1, q2 = auc / (2 - auc), 2 * auc ** 2 / (1 + auc)
+    var = (auc * (1 - auc) + (n_pos - 1) * (q1 - auc ** 2) + (n_neg - 1) * (q2 - auc ** 2)) / (n_pos * n_neg)
+    return float(np.sqrt(var))
+
+
+def min_detectable_auc(n_pos: int, n_neg: int, alpha: float = 0.05, power: float = 0.8) -> float:
+    """Smallest AUROC that a two-sided z test against 0.5 detects with the given power."""
+    from scipy.stats import norm
+
+    z_a, z_b = norm.ppf(1 - alpha / 2), norm.ppf(power)
+    se0 = hanley_mcneil_se(0.5, n_pos, n_neg)
+    lo, hi = 0.5, 0.9999
+    for _ in range(100):
+        mid = (lo + hi) / 2
+        if (mid - 0.5 - z_a * se0) / hanley_mcneil_se(mid, n_pos, n_neg) < z_b:
+            lo = mid
+        else:
+            hi = mid
+    return float(hi)

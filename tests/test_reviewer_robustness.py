@@ -159,5 +159,27 @@ class HarmonizationTest(unittest.TestCase):
         self.assertTrue(np.all(np.diff(out[mask][order].astype(int)) >= 0))
 
 
+class ExternalPowerTest(unittest.TestCase):
+    def test_hanley_mcneil_standard_error(self):
+        from src.robustness import hanley_mcneil_se
+
+        # Hanley & McNeil (1982): AUC 0.5 with 100 positives and 20 negatives
+        q1, q2 = 0.5 / 1.5, 2 * 0.25 / 1.5
+        expected = np.sqrt((0.25 + 99 * (q1 - 0.25) + 19 * (q2 - 0.25)) / 2000)
+        self.assertAlmostEqual(hanley_mcneil_se(0.5, 100, 20), expected)
+        self.assertLess(hanley_mcneil_se(0.5, 100, 200), hanley_mcneil_se(0.5, 100, 20))
+
+    def test_min_detectable_auc_shrinks_with_more_negatives(self):
+        from src.robustness import hanley_mcneil_se, min_detectable_auc
+
+        auc = min_detectable_auc(100, 20)
+        self.assertGreater(auc, 0.6)
+        self.assertLess(auc, 0.8)
+        # at the detectable AUC, a one-sided z test against 0.5 reaches 80% power
+        z = (auc - 0.5 - 1.959964 * hanley_mcneil_se(0.5, 100, 20)) / hanley_mcneil_se(auc, 100, 20)
+        self.assertAlmostEqual(z, 0.841621, places=3)
+        self.assertLess(min_detectable_auc(100, 220), auc)
+
+
 if __name__ == "__main__":
     unittest.main()
