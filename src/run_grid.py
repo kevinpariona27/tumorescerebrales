@@ -39,6 +39,8 @@ def main() -> None:
                              "shortcut probe)")
     parser.add_argument("--allow_default_lr", action="store_true",
                         help="Use training.lr when results/lr_selection.json is missing")
+    parser.add_argument("--save_checkpoints", action="store_true",
+                        help="Keep best_<model>.pt per run (needed for external validation)")
     args = parser.parse_args()
 
     cfg = load_config(args.config, overrides={"training.epochs": args.epochs, "output_dir": args.output_dir,
@@ -85,7 +87,7 @@ def main() -> None:
                 partitions = {p: _limit_per_class(*fold[p], args.max_samples) for p in ("train", "val", "test")}
                 run_experiment(partitions, run_cfg, seed, out_root / f"seed{seed}" / treatment / f"fold{k}",
                                device, fold=k, models=models, lr_map=lr_map,
-                               save_checkpoints=False, make_plots=False)
+                               save_checkpoints=args.save_checkpoints, make_plots=False)
     print("\nGrid finished. Aggregate with: python -m src.aggregate")
 
 

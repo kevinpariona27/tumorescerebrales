@@ -89,13 +89,15 @@ def analyse_model(model_key: str, ckpt: Path, paths: List[Path], labels: np.ndar
 
 
 def overlay_figure(model_keys: List[str], ckpt_dir: Path, examples: List[Path], img_size: int,
-                   device: torch.device, out_path: Path, masked_input: bool = False) -> None:
+                   device: torch.device, out_path: Path, masked_input: bool = False,
+                   panel_in: float = 2.2, fontsize: float = 7, names: dict = None, dpi: int = 160) -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     fig, axes = plt.subplots(len(examples), len(model_keys) + 1,
-                             figsize=(2.2 * (len(model_keys) + 1), 2.2 * len(examples)))
+                             figsize=(panel_in * (len(model_keys) + 1), panel_in * len(examples)))
+    names = names or {}
     models = {}
     for m in model_keys:
         net = timm.create_model(MODELS_CATALOG[m]["timm_id"], pretrained=False, num_classes=2)
@@ -108,7 +110,7 @@ def overlay_figure(model_keys: List[str], ckpt_dir: Path, examples: List[Path], 
             image = apply_mask(image, mask)
         axes[i, 0].imshow(image)
         axes[i, 0].contour(mask, levels=[0.5], colors="lime", linewidths=0.6)
-        axes[i, 0].set_title(re.split(r"[\\/]", str(path))[-2], fontsize=7)
+        axes[i, 0].set_title(re.split(r"[\\/]", str(path))[-2], fontsize=fontsize)
         for j, m in enumerate(model_keys, start=1):
             x = _tensor(image, device)
             with torch.inference_mode():
@@ -116,11 +118,11 @@ def overlay_figure(model_keys: List[str], ckpt_dir: Path, examples: List[Path], 
             cam = grad_cam(models[m], x, int(p >= 0.5))
             axes[i, j].imshow(image)
             axes[i, j].imshow(cam, cmap="jet", alpha=0.45)
-            axes[i, j].set_title(f"{m} P(T)={p:.2f}", fontsize=7)
+            axes[i, j].set_title(f"{names.get(m, m)} P(T)={p:.2f}", fontsize=fontsize)
     for ax in axes.ravel():
         ax.axis("off")
-    fig.tight_layout()
-    fig.savefig(out_path, dpi=160)
+    fig.tight_layout(pad=0.3)
+    fig.savefig(out_path, dpi=dpi)
     plt.close(fig)
 
 

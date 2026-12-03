@@ -42,7 +42,7 @@ PATHS = {
     "masked_dir": "results/masked/group_cv",
     "metadata": "results/clinical/metadata.csv",
     "pareto": "results/masked/stats/pareto.csv",
-    "patient_scores": "results/external/patient_scores.csv",
+    "patient_scores": "results/external_15/patient_scores.csv",
     "dataset_dir": "C:/Users/kevin/Downloads/Brain Tumor CT scan Images",
 }
 
@@ -85,7 +85,7 @@ def subgroup_counts(meta: pd.DataFrame) -> pd.DataFrame:
 
 
 def patient_ensemble(scores: pd.DataFrame, score: str = "top3") -> pd.DataFrame:
-    """Mean patient score over seeds, per model."""
+    """Mean patient score over runs (seeds and folds), per model."""
     keys = ["model_key", "patient", "group", "label"]
     return scores.groupby(keys, as_index=False)[score].mean().rename(columns={score: "score"})
 
@@ -290,7 +290,7 @@ def fig_reliability(n_bins: int = 10) -> plt.Figure:
 
 
 def fig_external_scores() -> plt.Figure:
-    """Patient scores (seed ensemble) per external group; the dashed line is the 0.5 threshold."""
+    """Patient scores (run ensemble) per external group; the dashed line is the 0.5 threshold."""
     ext = patient_ensemble(pd.read_csv(resolve_path(PATHS["patient_scores"])))
     groups = list(GROUPS)
     fig, ax = plt.subplots(figsize=(FULL_W, 2.0))
@@ -337,7 +337,7 @@ def fig_domain_pca(model_key: str = "mobilenetv4", max_per_group: int = 1500) ->
         ax.scatter(z[idx, 0], z[idx, 1], s=2, color=color, alpha=0.4, lw=0, label=None if label in seen else label)
         seen.add(label)
     ax.set(xlabel="CP 1", ylabel="CP 2")
-    ax.legend(frameon=False, markerscale=4, fontsize=6.5, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.22))
+    ax.legend(frameon=False, markerscale=4, ncol=2, loc="upper center", bbox_to_anchor=(0.5, -0.22))
     return fig
 
 
@@ -345,7 +345,7 @@ def fig_external_probe() -> plt.Figure:
     """Patient AUROC on the same-site SYSU cohort: frozen Kaggle model vs linear probes fitted on external data."""
     probe = pd.read_csv(resolve_path("results/domain_shift/external_probe.csv"))
     probe = probe[probe.cohort == "sysu"].set_index(["encoder", "model_key"])
-    ens = pd.read_csv(resolve_path("results/external/ensemble_ci.csv"))
+    ens = pd.read_csv(resolve_path("results/external_15/ensemble_ci.csv"))
     fig, ax = plt.subplots(figsize=(COL_W, 2.4))
     rows = [("kaggle_frozen", "Modelo Kaggle sin ajuste", "#999999", -0.22),
             ("imagenet", "Sonda sobre ImageNet", "#0072B2", 0.0), ("kaggle", "Sonda sobre modelo Kaggle", "#D55E00", 0.22)]
@@ -364,9 +364,12 @@ def fig_external_probe() -> plt.Figure:
     ax.set_yticks(range(len(MODELS)), [NAMES[m] for m in MODELS])
     ax.invert_yaxis()
     ax.set(xlabel="AUROC por paciente (100 tumores frente a 20 cerebrovasculares)", xlim=(0.2, 1.0))
-    ax.legend(frameon=False, fontsize=6.5, ncol=3, loc="lower center", bbox_to_anchor=(0.45, 1.0),
+    ax.legend(frameon=False, ncol=2, loc="lower center", bbox_to_anchor=(0.45, 1.0),
               handletextpad=0.2, columnspacing=0.8)
     return fig
+
+
+GRADCAM_STYLE = {"panel_in": 1.1, "fontsize": 8, "names": NAMES, "dpi": 300}  # printed at 0.6 textwidth
 
 
 def fig_gradcam(out_dir: Path) -> None:
@@ -381,9 +384,9 @@ def fig_gradcam(out_dir: Path) -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     models = ["mobilenetv4", "repvit", "shvit"]
     overlay_figure(models, resolve_path("results/phase5/group_cv/seed42/t3_full/fold0/checkpoints"), picks, 224,
-                   device, out_dir / "gradcam_original.png", masked_input=False)
+                   device, out_dir / "gradcam_original.png", masked_input=False, **GRADCAM_STYLE)
     overlay_figure(models, resolve_path("results/masked_ckpt/group_cv/seed42/t3_full/fold0/checkpoints"), picks, 224,
-                   device, out_dir / "gradcam_masked.png", masked_input=True)
+                   device, out_dir / "gradcam_masked.png", masked_input=True, **GRADCAM_STYLE)
 
 
 FIGURES = {"dataset": fig_dataset, "examples": fig_examples, "training_curves": fig_training_curves,
