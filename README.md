@@ -1,13 +1,14 @@
-# Investigación: Detección y Clasificación de Tumores Cerebrales en Tomografía Computarizada (CT)
+# Exactitud interna no es generalización: redes ligeras para detectar tumores cerebrales en CT
 
-**Estudiante:** Kevin Maik Pariona Vilca  
-**Asignatura:** IS-481 Metodología de la Investigación Científica — Universidad Nacional de San Cristóbal de Huamanga (UNSCH)  
-**Docente:** Dr. Jose Yauri  
+Código, particiones y scripts de análisis del artículo *Exactitud interna no es generalización: redes ligeras para detectar tumores cerebrales en tomografía computarizada* (Pariona Vilca, 2026). Se comparan MobileNetV4, RepViT y SHViT, con MobileNetV3 y ResNet18 como líneas base, con validación cruzada agrupada sin fuga, análisis de atajos, validación externa en 340 pacientes y análisis de robustez.
+
+**Autor:** Kevin Maik Pariona Vilca, Universidad Nacional de San Cristóbal de Huamanga (UNSCH).
+**Origen:** trabajo del curso IS-481 Metodología de la Investigación Científica (docente: Dr. Jose Yauri).
+**Licencia del código:** MIT (ver [`LICENSE`](LICENSE)). Los datos no se redistribuyen; ver la sección 2.
+**Cómo citar:** ver [`CITATION.cff`](CITATION.cff).
 
 ### Propuesta de Investigación Aprobada
 > **"Comparación del desempeño y la eficiencia computacional de MobileNetV4, RepViT y SHViT para la clasificación de imágenes de tumores cerebrales en tomografía computarizada mediante transferencia de aprendizaje."**
-> 
-> **Objetivo:** Comparar MobileNetV4, RepViT y SHViT para determinar cuál ofrece el mejor equilibrio entre desempeño de clasificación y tiempo de inferencia en imágenes CT etiquetadas con y sin tumor (`Healthy` vs `Tumor`).
 
 ---
 
@@ -15,30 +16,18 @@
 
 ```plaintext
 tumorescerebrales/
-├── configs/
-│   ├── environment.json         # Registro verificado de especificaciones de hardware y paquetes
-│   └── experiment.yaml          # Parámetros del experimento (fuente única)
-├── splits/                      # Grupos pHash, folds por semilla y auditoría de fuga
-├── tests/                       # Pruebas unittest (config, semillas, métricas, dedup, splits)
-├── notebooks/
-│   ├── 00_verificar_entorno.ipynb               # Verificación inicial de CUDA y modelos
-│   ├── 01_reproduccion_articulo_semilla.ipynb   # Replicación del modelo híbrido (Ghasemi et al., 2025)
-│   └── 02_comparacion_mobilenetv4_repvit_shvit.ipynb # Experimento de tesis (Pariona Vilca)
-├── results/
-│   ├── checkpoints/             # Mejores pesos guardados (.pt)
-│   ├── plots/                   # Gráficos generados (ROC, matrices de confusión, trade-off)
-│   ├── comparison_summary.json  # Resumen de resultados del benchmark comparativo
-│   └── metrics_hybrid.json      # Resumen de resultados del modelo híbrido
-├── src/
-│   ├── dataset.py               # Preprocesamiento médico CT, aumentación y particionado estratificado
-│   ├── evaluate.py              # Cálculo de métricas clínicas y utilidades gráficas
-│   ├── feature_extractor.py     # Extracción LBP, HOG, mediana, ResNet50, AlexNet y SelectKBest
-│   ├── models.py                # Red neuronal Multilayer Perceptron (MLP)
-│   ├── train_comparison.py      # SCRIPT PRINCIPAL DE TESIS: MobileNetV4 vs RepViT vs SHViT
-│   ├── train_hybrid.py          # Script de replicación del paper semilla Ghasemi et al. (2025)
-│   └── verificar_entorno.py     # Test de inferencia sintética en CUDA
-├── README.md                    # Este documento
-└── requirements.txt             # Dependencias exactas con wheels CUDA 12.8
+├── configs/          # experiment.yaml (fuente única de parámetros) y environment.json
+├── splits/           # Grupos pHash, folds por semilla y auditoría de fuga (versionados)
+├── src/              # Entrenamiento, estadística, validación externa, robustez y figuras
+├── tests/            # Pruebas unittest
+├── notebooks/        # Verificación del entorno, reproducción del artículo semilla y figuras
+├── scripts/          # Lanzadores de la grilla
+├── odd/tasks/        # Bitácoras de cada fase del trabajo
+├── latex_simbig/     # Artículo (main.tex), figuras y suplemento CLAIM
+├── results/          # Salidas (no versionadas; ver sección 6)
+├── LICENSE
+├── CITATION.cff
+└── requirements.txt  # Dependencias exactas con wheels CUDA 12.8
 ```
 
 ---
@@ -46,7 +35,8 @@ tumorescerebrales/
 ## 2. Dataset Utilizado
 
 - **Dataset Público:** Subconjunto de Tomografía Computarizada (CT) de Kaggle ([murtozalikhon/brain-tumor-multimodal-image-ct-and-mri](https://www.kaggle.com/datasets/murtozalikhon/brain-tumor-multimodal-image-ct-and-mri)).
-- **Ubicación local:** `C:\Users\kevin\Downloads\Brain Tumor CT scan Images`
+- **Ubicación:** se descarga de Kaggle y se indica con la variable de entorno `CT_DATASET_DIR` (o `data.dataset_dir` en `configs/experiment.yaml`).
+- **Datos externos:** la cohorte CT-MRI de la Universidad Sun Yat-sen ([Zenodo, doi:10.5281/zenodo.17486320](https://doi.org/10.5281/zenodo.17486320), CC BY 4.0) y CQ500 (Chilamkurthy et al., 2018; CC BY-NC-SA 4.0). Ninguno se redistribuye en este repositorio.
 - **Distribución de Clases:**
   - `Healthy` (Sin tumor): **2,300 imágenes**
   - `Tumor` (Con tumor): **2,318 imágenes**
@@ -263,6 +253,24 @@ El reporte queda en `results/latency_ci/latency_ci_report.md`.
 
 ---
 
+### 2.10. Análisis de robustez
+
+`src/run_robustness.py` implementa los análisis de `odd/tasks/reviewer-robustness.md`: estratos de casi duplicados, modelo solo-fondo, exclusión por exportación (LOEO) y armonización de intensidad de los cortes externos. `src/domain_shift.py` añade los controles de la sonda lineal (histograma y codificador aleatorio) y la línea base médica BiomedCLIP (Hugging Face, `microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224`, revisión fijada en el código).
+
+```powershell
+.\.venv\Scripts\python.exe -m src.run_robustness neighbors
+.\.venv\Scripts\python.exe -m src.run_grid --mask_mode background --seeds 42 --treatments t3_full --output_dir results/robustness/background_only
+.\.venv\Scripts\python.exe -m src.run_robustness loeo
+.\.venv\Scripts\python.exe -m src.run_robustness harmonize
+.\.venv\Scripts\python.exe -m src.evaluate_external --manifests D:/datasets/external/harmonized/manifest_sysu.csv D:/datasets/external/harmonized/manifest_cq500.csv --output_dir results/robustness/external_harmonized
+.\.venv\Scripts\python.exe -m src.domain_shift --output_dir results/robustness/medical_encoder --feature_dir results/domain_shift/features
+.\.venv\Scripts\python.exe -m src.run_robustness report
+```
+
+El informe consolidado queda en `results/robustness/robustness_report.md`.
+
+---
+
 ## 3. Script Principal de Tesis: `src/train_comparison.py`
 
 Compara rigurosamente **MobileNetV4**, **RepViT** y **SHViT** (y opcionalmente **MobileNetV3** como baseline del artículo seminal de Mathivanan et al. 2024):
@@ -345,3 +353,9 @@ Las salidas se guardan en [`results/`](results/) y [`results/plots/`](results/pl
 - `tradeoff_accuracy_vs_latency.png`: Gráfico de dispersión de la frontera de equilibrio exactitud vs velocidad.
 - `roc_curves_comparison.png`: Curvas ROC multicurva para evaluar la capacidad discriminativa.
 - `comparison_summary.json`: Reporte cuantitativo reproducible en formato JSON.
+
+---
+
+## 7. Licencia y cita
+
+El código se distribuye bajo licencia MIT. Los conjuntos de datos conservan sus licencias originales y deben obtenerse de sus fuentes. Para citar este trabajo, use los metadatos de [`CITATION.cff`](CITATION.cff); el DOI de Zenodo se añadirá al publicar la primera versión.

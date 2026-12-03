@@ -47,7 +47,12 @@ from src.dataset import (
     load_dataset_filelist,
 )
 from src.evaluate import compute_binary_test_metrics
-from src.masking import mask_background
+from src.masking import apply_mask_mode
+
+
+def mask_mode_from_cfg(data_cfg: Dict) -> str:
+    """``data.mask_mode`` if set, else ``head`` when the legacy ``data.mask_background`` flag is on."""
+    return data_cfg.get("mask_mode") or ("head" if data_cfg.get("mask_background") else "none")
 from src.reproducibility import make_generator, seed_worker, set_seed
 from src.splits import load_fold, splits_file_for_seed
 from src.treatments import apply_treatment, set_frozen_norm_eval
@@ -98,27 +103,27 @@ class BrainTumorCTDataset(Dataset):
     """
 
     def __init__(self, paths: List[Path], labels: np.ndarray, transform=None, cache_size: Optional[int] = None,
-                 mask_background: bool = False):
+                 mask_background: bool = False, mask_mode: Optional[str] = None):
         self.paths = paths
         self.labels = labels
         self.transform = transform
         self.cache_size = cache_size
-        self.mask_background = mask_background
+        # ``mask_mode`` (none|head|background) wins; ``mask_background=True`` is the legacy spelling of "head".
+        self.mask_mode = mask_mode or ("head" if mask_background else "none")
+        self.mask_background = self.mask_mode == "head"
 
     def __len__(self) -> int:
         return len(self.paths)
 
     def _load(self, path: Path) -> Image.Image:
         if self.cache_size is None:
-            image = Image.open(path).convert("RGB")
-            return mask_background(image) if self.mask_background else image
-        key = (str(path), self.cache_size, self.mask_background)
+            return apply_mask_mode(Image.open(path).convert("RGB"), self.mask_mode)
+        key = (str(path), self.cache_size, self.mask_mode)
         image = _RESIZED_IMAGE_CACHE.get(key)
         if image is None:
             with Image.open(path) as raw:
                 image = transforms.Resize((self.cache_size, self.cache_size))(raw.convert("RGB"))
-            if self.mask_background:
-                image = mask_background(image)
+            image = apply_mask_mode(image, self.mask_mode)
             _RESIZED_IMAGE_CACHE[key] = image
         return image
 
@@ -530,12 +535,12 @@ def _legacy_partitions(data_dir: Path, max_samples: Optional[int], seed: int) ->
 
 
 def _build_loaders(partitions: Dict[str, Partition], img_size: int, batch_size: int,
-                   num_workers: int, seed: int, mask_bg: bool = False) -> Dict[str, DataLoader]:
+                   num_workers: int, seed: int, mask_mode: str = "none") -> Dict[str, DataLoader]:
     train_tf, eval_tf = get_data_transforms(img_size=img_size)
     loaders = {}
     for name, (paths, labels) in partitions.items():
         ds = BrainTumorCTDataset(paths, labels, transform=train_tf if name == "train" else eval_tf,
-                                 cache_size=img_size, mask_background=mask_bg)
+                                 cache_size=img_size, mask_mode=mask_mode)
         loaders[name] = DataLoader(
             ds,
             batch_size=batch_size,
@@ -602,7 +607,7 @@ def run_experiment(partitions: Dict[str, Partition], cfg: Dict, seed: int,
             print(f"  [rerun] {model_key}: saved run used lr={saved.get('lr')}, selected lr={lr:.0e}")
         if loaders is None:
             loaders = _build_loaders(partitions, cfg["data"]["img_size"], tr_cfg["batch_size"],
-                                     tr_cfg["num_workers"], seed, mask_bg=bool(cfg["data"].get("mask_background")))
+                                     tr_cfg["num_workers"], seed, mask_mode=mask_mode_from_cfg(cfg["data"]))
         # Re-seed per model so each run is independent of model order.
         set_seed(seed, deterministic=tr_cfg.get("deterministic", True))
         res = train_and_evaluate_model(
@@ -622,7 +627,8 @@ def run_experiment(partitions: Dict[str, Partition], cfg: Dict, seed: int,
         )
         res["seed"] = seed
         res["fold"] = fold
-        res["mask_background"] = bool(cfg["data"].get("mask_background"))
+        res["mask_background"] = mask_mode_from_cfg(cfg["data"]) == "head"
+        res["mask_mode"] = mask_mode_from_cfg(cfg["data"])
         res["test_paths"] = [str(p) for p in partitions["test"][0]]
         with open(run_file, "w", encoding="utf-8") as fh:
             json.dump(res, fh, ensure_ascii=False)

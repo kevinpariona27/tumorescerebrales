@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it with these metadata."
+title: "Exactitud interna no es generalización: redes ligeras para detectar tumores cerebrales en tomografía computarizada (código)"
+type: software
+authors:
+  - family-names: "Pariona Vilca"
+    given-names: "Kevin Maik"
+    affiliation: "Universidad Nacional de San Cristóbal de Huamanga"
+repository-code: "https://github.com/kevinpariona27/tumorescerebrales"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-02"
+keywords:
+  - brain tumor
+  - computed tomography
+  - transfer learning
+  - shortcut learning
+  - external validation

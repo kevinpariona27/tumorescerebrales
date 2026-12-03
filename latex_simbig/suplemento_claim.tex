@@ -1,0 +1,92 @@
+\documentclass[9pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[margin=1.6cm]{geometry}
+\usepackage{mathptmx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\begin{document}
+
+\begin{center}
+{\large\bfseries Material suplementario: lista de verificación CLAIM \par}
+\vspace{0.15cm}
+{\small Exactitud interna no es generalización: redes ligeras para detectar tumores cerebrales en tomografía computarizada \par}
+\end{center}
+
+\noindent Se sigue la lista CLAIM original de 42 ítems (Mongan, Moy y Kahn, 2020, \textit{Radiology: Artificial Intelligence}, 2(2), e200029). Para cada ítem se indica si el manuscrito lo cumple (Sí), lo cumple en parte (Parcial), no lo cumple (No) o no aplica (N/A), y dónde se encuentra. Las secciones se nombran como en el manuscrito; ``Repositorio'' remite al código público.
+
+\small
+\begin{longtable}{@{}P{0.6cm}P{3.6cm}P{1.2cm}P{11.0cm}@{}}
+\toprule
+\textbf{Ítem} & \textbf{Tema} & \textbf{Estado} & \textbf{Ubicación y comentario} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Ítem} & \textbf{Tema} & \textbf{Estado} & \textbf{Ubicación y comentario} \\
+\midrule
+\endhead
+\multicolumn{4}{@{}l}{\textit{Título y resumen}} \\
+1 & Uso de IA en título o resumen & Sí & Título y Resumen (redes neuronales ligeras, transferencia de aprendizaje). \\
+2 & Resumen estructurado & Parcial & Resumen: diseño, métodos, resultados y conclusión en un párrafo; no usa encabezados estructurados ni indica que el estudio es retrospectivo (sí lo indica Diseño Experimental). \\
+\multicolumn{4}{@{}l}{\textit{Introducción}} \\
+3 & Contexto y relevancia & Sí & Introducción: Contexto Clínico, Planteamiento del Problema, Verificación del Vacío; Revisión de la Literatura. \\
+4 & Objetivos e hipótesis & Sí & Pregunta, Objetivos e Hipótesis de Investigación; las preguntas exploratorias se separan de las confirmatorias. \\
+\multicolumn{4}{@{}l}{\textit{Métodos: diseño del estudio}} \\
+5 & Retrospectivo o prospectivo & Sí & Diseño Experimental: estudio retrospectivo sobre bancos públicos; la validación prospectiva queda como trabajo futuro. \\
+6 & Objetivo y uso previsto & Sí & Objetivos e Hipótesis; Discusión (Implicaciones): clasificación binaria sano/tumor por corte como apoyo, no como diagnóstico autónomo. \\
+\multicolumn{4}{@{}l}{\textit{Métodos: datos}} \\
+7 & Fuentes de datos y ética & Sí & Datos Internos y Particiones sin Fuga; Validación Externa; Declaraciones (Código y datos, Ética). Enlaces y licencias de los tres bancos. \\
+8 & Criterios de elegibilidad & Sí & Datos Internos (duplicados excluidos); Validación Externa (CQ500: 491 $\rightarrow$ 222 $\rightarrow$ 220 con motivos de exclusión; Sun Yat-sen: 120 pacientes). \\
+9 & Preprocesamiento & Sí & Entrenamiento (tamaño, aumentación); Enmascaramiento del Fondo; Validación Externa (cortes de 5 mm, ventana 40/80 HU, orientación, recorte); Análisis de Robustez (armonización). \\
+10 & Selección de subconjuntos & Sí & Validación Externa (cortes con al menos el 25\% del parénquima máximo; serie sin contraste de tejido blando en CQ500). \\
+11 & Variables predictoras y de resultado & Sí & Diseño Experimental: entrada = corte axial; salida = probabilidad de tumor; umbral 0.5. \\
+12 & Anonimización & Sí & Declaraciones (Ética): solo imágenes públicas anonimizadas por sus autores. \\
+13 & Datos faltantes & N/A & No hay variables faltantes; los estudios externos sin serie utilizable se excluyeron y se informan (ítem 8). \\
+\multicolumn{4}{@{}l}{\textit{Métodos: estándar de referencia}} \\
+14 & Definición del estándar de referencia & Parcial & Kaggle: etiqueta de carpeta (sano/tumor) sin definición documentada por la fuente. Sun Yat-sen: diagnóstico del hospital por grupo. CQ500: ausencia de hallazgos según tres radiólogos. \\
+15 & Justificación y limitaciones del estándar & Sí & Limitaciones: etiquetas de Kaggle sin revisión radiológica y posibles cortes con otra patología. \\
+16 & Anotadores & No & Kaggle no documenta anotadores; no hubo anotación propia. CQ500 usa tres radiólogos (fuente original). \\
+17 & Herramientas de anotación & N/A & No hubo anotación en este estudio. \\
+18 & Variabilidad entre anotadores & Parcial & Solo para CQ500 (acuerdo de los tres lectores como criterio de inclusión); no disponible para Kaggle. \\
+\multicolumn{4}{@{}l}{\textit{Métodos: particiones}} \\
+19 & Tamaño de muestra & Sí & Validación Externa: potencia de Hanley y McNeil (AUROC mínimo detectable 0.69 con 20 negativos); el banco interno es de tamaño fijo. \\
+20 & Asignación a entrenamiento, validación y prueba & Sí & Datos Internos y Particiones sin Fuga: validación cruzada agrupada $3 \times 5$, validación interna del 15\%. \\
+21 & Nivel de independencia de las particiones & Parcial & Grupos por \textit{hash} perceptual como sustituto del paciente (no hay identificadores); auditoría a $d \leq 4$ y sensibilidad a $d \leq 6$ (Análisis de Robustez). \\
+\multicolumn{4}{@{}l}{\textit{Métodos: modelo}} \\
+22 & Arquitectura & Sí & Modelos y Tratamientos: arquitecturas publicadas de \texttt{timm} con sus referencias; únicas modificaciones: cabeza binaria y capas descongeladas por tratamiento. \\
+23 & Software y versiones & Parcial & Repositorio (\texttt{requirements.txt}, \texttt{configs/environment.json}); el manuscrito nombra las bibliotecas pero no sus versiones. \\
+24 & Inicialización & Sí & Modelos y Tratamientos: pesos de ImageNet de \texttt{timm}; controles con inicialización aleatoria de semilla fija y codificador BiomedCLIP de revisión fijada (Cambio de Dominio y Sonda Lineal Externa). \\
+\multicolumn{4}{@{}l}{\textit{Métodos: entrenamiento}} \\
+25 & Procedimiento e hiperparámetros & Sí & Entrenamiento: AdamW, lote 32, coseno, 20 épocas, paciencia 5, búsqueda de tasa de aprendizaje en validación. \\
+26 & Selección del modelo & Sí & Entrenamiento: mejor época por validación; la prueba no se consulta para elegir hiperparámetros. \\
+27 & Conjuntos de modelos & Sí & Validación Externa: promedio de las probabilidades por paciente de los modelos de 3 semillas. \\
+\multicolumn{4}{@{}l}{\textit{Métodos: evaluación}} \\
+28 & Métricas & Sí & Análisis Estadístico ($F_1$ macro, AUROC, sensibilidad, especificidad, ECE, Brier); comparación con trabajos previos en la Revisión de la Literatura. \\
+29 & Incertidumbre y pruebas estadísticas & Sí & Análisis Estadístico: IC 95\%, $t$ corregida (principal), McNemar, Holm; \textit{bootstrap} de pacientes en la validación externa. \\
+30 & Análisis de robustez o sensibilidad & Sí & Análisis de Robustez: casi duplicados, modelo solo-fondo, exclusión por exportación, armonización; resultados sin máscara como sensibilidad. \\
+31 & Métodos de explicabilidad & Sí & Enmascaramiento del Fondo (Grad-CAM, fracción dentro de la cabeza); validado con el modelo solo-fondo. \\
+32 & Datos de evaluación externa & Sí & Validación Externa: dos fuentes independientes, sin reentrenamiento ni ajuste de umbral; diferencias de protocolo declaradas. \\
+\multicolumn{4}{@{}l}{\textit{Resultados}} \\
+33 & Flujo de datos & Parcial & Datos Internos y Validación Externa informan los recuentos y exclusiones en el texto; no se incluye un diagrama de flujo. \\
+34 & Características demográficas & No & Kaggle no aporta datos demográficos; los de Sun Yat-sen existen en la fuente pero no se informan. \\
+35 & Desempeño en la prueba & Sí & Desempeño Interno por Tratamiento; Contraste de Hipótesis; Validación Externa (Tabla de validación externa). \\
+36 & Exactitud con IC, ROC y calibración & Sí & IC 95\% en todas las tablas principales; curvas ROC interna y externa; diagrama de confiabilidad; ECE externo; subgrupos por formato de exportación. \\
+37 & Análisis de errores & Sí & Matrices de confusión; Validación Externa (cortes de la base del cráneo con probabilidad alta); grupos con etiquetas en conflicto (Análisis de Robustez). \\
+\multicolumn{4}{@{}l}{\textit{Discusión}} \\
+38 & Resumen y limitaciones & Sí & Discusión (Validez interna, Por qué falla la generalización, Limitaciones). \\
+39 & Implicaciones para la práctica & Sí & Discusión (Implicaciones) y Conclusiones. \\
+\multicolumn{4}{@{}l}{\textit{Otra información}} \\
+40 & Registro del estudio & N/A & No es un ensayo clínico; las hipótesis provienen de una propuesta aprobada, no de un registro público. \\
+41 & Protocolo y código & Sí & Declaraciones (Código y datos): repositorio público con licencia MIT y archivo en Zenodo. \\
+42 & Financiamiento & No & Pendiente de declarar en el manuscrito. \\
+\bottomrule
+\end{longtable}
+
+\end{document}
