@@ -148,3 +148,18 @@ def min_detectable_auc(n_pos: int, n_neg: int, alpha: float = 0.05, power: float
         else:
             hi = mid
     return float(hi)
+
+
+def image_key(path: str) -> str:
+    """``Class/filename``: identifies a dataset image whatever the dataset root or separator."""
+    parts = str(path).replace("\\", "/").split("/")
+    return "/".join(parts[-2:])
+
+
+def f1_excluding(y_true: np.ndarray, y_pred: np.ndarray, paths, excluded: set) -> Dict[str, float]:
+    """Macro F1 on the test images whose ``image_key`` is not in ``excluded``."""
+    keep = np.array([image_key(p) not in excluded for p in paths])
+    if not keep.any():
+        return {"f1": float("nan"), "n": 0}
+    return {"f1": float(f1_score(np.asarray(y_true)[keep], np.asarray(y_pred)[keep], average="macro",
+                                 zero_division=0)), "n": int(keep.sum())}

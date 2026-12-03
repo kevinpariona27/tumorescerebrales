@@ -213,5 +213,27 @@ class ExternalPowerTest(unittest.TestCase):
         self.assertLess(min_detectable_auc(100, 220), auc)
 
 
+class TuningOverlapTest(unittest.TestCase):
+    def test_f1_excluding_drops_tuning_images_by_class_and_name(self):
+        from src.robustness import f1_excluding
+
+        y = np.array([0, 1, 0, 1])
+        pred = np.array([0, 1, 1, 0])
+        paths = ["D:/a/Healthy/x.png", "D:/a/Tumor/y.png", "D:/a/Healthy/z.png", "D:/a/Tumor/w.png"]
+        excluded = {"Healthy/z.png", "Tumor/w.png"}  # the two errors
+        out = f1_excluding(y, pred, paths, excluded)
+        self.assertAlmostEqual(out["f1"], 1.0)
+        self.assertEqual(out["n"], 2)
+        self.assertAlmostEqual(f1_excluding(y, pred, paths, set())["f1"], 0.5)
+        empty = f1_excluding(y, pred, paths, {"Healthy/x.png", "Tumor/y.png", "Healthy/z.png", "Tumor/w.png"})
+        self.assertTrue(np.isnan(empty["f1"]))
+        self.assertEqual(empty["n"], 0)
+
+    def test_image_key_ignores_root_and_separator(self):
+        from src.robustness import image_key
+
+        self.assertEqual(image_key("C:\\data\\Tumor\\a (1).jpg"), image_key("/other/Tumor/a (1).jpg"))
+
+
 if __name__ == "__main__":
     unittest.main()
