@@ -13,7 +13,6 @@ Usage:
 
 import argparse
 import gzip
-import html
 import json
 import random
 import zipfile
@@ -30,7 +29,8 @@ from src.config import resolve_path
 TUMOR_GROUPS = ("pituitary-tumor", "meningioma", "vestibular-schwannoma")
 MARGIN_SLABS = 3
 THUMB_PX = 320
-STATES = {0: "none", 1: "lesion", 2: "lesion_ct_visible"}
+NO_LESION, LESION, LESION_CT_VISIBLE = 0, 1, 2  # click cycle on the page, in this order
+STATES = {NO_LESION: "none", LESION: "lesion", LESION_CT_VISIBLE: "lesion_ct_visible"}
 
 
 def volume_window(vol: np.ndarray, q: Tuple[float, float] = (1.0, 99.5)) -> Tuple[float, float]:
@@ -115,9 +115,9 @@ def build(sysu_dir: Path, manifest: pd.DataFrame, out_dir: Path, seed: int = 0) 
                     if evaluated != expected.get(key):
                         raise ValueError(f"{key}: evaluated slabs {evaluated} differ from the manifest "
                                          f"{expected.get(key)}")
-                except ValueError as err:
-                    skipped.append(str(err))
-                    print(f"SKIPPED {err}", flush=True)
+                except Exception as err:  # one bad patient (missing member, corrupt file, other grid) is recorded
+                    skipped.append(f"{key}: {type(err).__name__}: {err}")
+                    print(f"SKIPPED {skipped[-1]}", flush=True)
                     continue
                 entries = []
                 for s in slabs:
@@ -147,7 +147,7 @@ def parse_annotations(raw: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
             if state not in STATES:
                 raise ValueError(f"{patient} slab {slab}: unknown state {state}")
             if state:
-                slab_rows.append({"patient": patient, "slab": int(slab), "lesion": True, "ct_visible": state == 2})
+                slab_rows.append({"patient": patient, "slab": int(slab), "lesion": True, "ct_visible": state == LESION_CT_VISIBLE})
     slabs = pd.DataFrame(slab_rows, columns=["patient", "slab", "lesion", "ct_visible"])
     return slabs, pd.DataFrame(patient_rows, columns=["patient", "no_lesion"])
 
@@ -278,6 +278,7 @@ press Export at the end.</p>
 <div id="big"></div>
 <script id="data" type="application/json">__DATA__</script>
 <script>
+const N_STATES = __N_STATES__;
 const P = JSON.parse(document.getElementById('data').textContent);
 const KEY = 'sysu_lesion_annotation_v1';
 let A = JSON.parse(localStorage.getItem(KEY) || '{"version":1,"patients":{}}');
@@ -302,7 +303,7 @@ function show() {
     const st = e.slabs[s.slab] || 0; c.className = 'col s' + st + (s.evaluated ? '' : ' off');
     c.innerHTML = '<img src="' + s.ct + '"><img src="' + s.mr + '"><span class="lab">' + s.slab + (s.evaluated ? '' : ' (not scored)') + '</span>';
     c.onclick = ev => { if (ev.target.classList.contains('lab')) { big(s); return; }
-      const v = ((e.slabs[s.slab] || 0) + 1) % 3; if (v) e.slabs[s.slab] = v; else delete e.slabs[s.slab]; save(); show(); };
+      const v = ((e.slabs[s.slab] || 0) + 1) % N_STATES; if (v) e.slabs[s.slab] = v; else delete e.slabs[s.slab]; save(); show(); };
     box.appendChild(c); });
   side();
 }
@@ -331,7 +332,7 @@ show();
 
 def render_page(patients: List[Dict]) -> str:
     data = json.dumps(patients).replace("</", "<\\/")
-    return PAGE.replace("__DATA__", data)
+    return PAGE.replace("__N_STATES__", str(len(STATES))).replace("__DATA__", data)
 
 
 def main() -> None:

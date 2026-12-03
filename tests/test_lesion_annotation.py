@@ -77,6 +77,7 @@ class PairedSlabsTest(unittest.TestCase):
             np.testing.assert_array_equal(s["ct"], ct_ref[s["slab"]])
 
     def test_margin_adds_unevaluated_neighbours(self):
+        from src import external as ex
         from src.lesion_annotation import paired_slabs
 
         ct = _head_volume()
@@ -84,7 +85,8 @@ class PairedSlabsTest(unittest.TestCase):
         out = paired_slabs(ct, mr, spacing_z=1.0, margin=2)
         slabs = [s["slab"] for s in out]
         first, last = min(s["slab"] for s in out if s["evaluated"]), max(s["slab"] for s in out if s["evaluated"])
-        self.assertEqual(slabs, list(range(max(first - 2, 0), min(last + 2, 7) + 1)))
+        last_slab = len(ex.slabs(ct, 1.0)[0]) - 1
+        self.assertEqual(slabs, list(range(max(first - 2, 0), min(last + 2, last_slab) + 1)))
         self.assertFalse(out[0]["evaluated"])
 
     def test_mismatched_grids_are_rejected(self):
@@ -180,6 +182,61 @@ class AnalyseTest(unittest.TestCase):
         self.assertAlmostEqual(cov.loc["all", "no_lesion"], 0.25)
 
 
+class AnalyseWithoutPositivesTest(unittest.TestCase):
+    def test_no_ct_visible_marks_gives_nan_not_a_crash(self):
+        import tempfile
+        from pathlib import Path
+        from src.lesion_annotation import analyse
+
+        rows = [{"source": "sysu", "group": g, "patient": f"{g}/sub-{i:02d}", "label": int(g != "cerebrovascular-disease"),
+                 "slab": slab, "model_key": "m", "seed": 42, "fold": 0, "p": 0.1 * slab + 0.01 * i}
+                for i, g in enumerate(["meningioma"] * 3 + ["cerebrovascular-disease"] * 2) for slab in range(3, 7)]
+        ann = {"version": 1, "patients": {f"meningioma/sub-{i:02d}": {"slabs": {"4": 1}, "no_lesion": False, "done": True}
+                                          for i in range(3)}}
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            pd.DataFrame(rows).to_csv(d / "pred.csv", index=False)
+            (d / "ann.json").write_text(json.dumps(ann), encoding="utf-8")
+            (d / "probe").mkdir()
+            analyse(d / "ann.json", d / "pred.csv", d / "probe", d / "out", n_boot=10)
+            models = pd.read_csv(d / "out" / "models.csv")
+        self.assertEqual(models.loc[0, "n_tumor_ct_visible_slices"], 0)
+        self.assertTrue(np.isnan(models.loc[0, "auc_ct_visible_slices"]))
+        self.assertEqual(models.loc[0, "n_tumor_lesion_slices"], 3)
+
+
+class BuildTest(unittest.TestCase):
+    def test_patient_without_mri_is_skipped_not_fatal(self):
+        import gzip
+        import tempfile
+        import zipfile
+        from pathlib import Path
+        import nibabel as nib
+        from src import external as ex
+        from src.lesion_annotation import build
+
+        vol = _head_volume().transpose(2, 1, 0)  # (x, y, z) for NIfTI
+        img = nib.Nifti1Image(vol, np.diag([1.0, 1.0, 1.0, 1.0]))
+        raw = gzip.compress(img.to_bytes())
+        ct_vol, dz = ex.nifti_to_radiological(vol, img.affine)
+        slabs = [s["slab"] for s in ex.volume_to_slices(ct_vol, dz)]
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            for group in ("pituitary-tumor", "meningioma", "vestibular-schwannoma"):
+                with zipfile.ZipFile(d / f"{group}.zip", "w") as z:
+                    if group == "meningioma":
+                        z.writestr(f"{group}/sub-01/CT-BRAIN.nii.gz", raw)
+                        z.writestr(f"{group}/sub-01/CE-T1W.nii.gz", raw)
+                        z.writestr(f"{group}/sub-02/CT-BRAIN.nii.gz", raw)  # no CE-T1W
+            manifest = pd.DataFrame({"patient": "meningioma/sub-01", "slab": slabs, "label": 1})
+            out = build(d, manifest, d / "out")
+            skipped = (d / "out" / "skipped.txt").read_text(encoding="utf-8")
+            page = (d / "out" / "index.html").read_text(encoding="utf-8")
+        self.assertEqual([p["patient"] for p in out], ["meningioma/sub-01"])
+        self.assertIn("meningioma/sub-02", skipped)
+        self.assertIn("meningioma/sub-01", page)
+
+
 class PageTest(unittest.TestCase):
     def test_page_embeds_patients_without_model_scores(self):
         from src.lesion_annotation import render_page
@@ -190,6 +247,8 @@ class PageTest(unittest.TestCase):
         self.assertIn("meningioma/sub-01", html)
         self.assertIn("img/a_mr.png", html)
         self.assertNotIn("top3", html)
+        from src.lesion_annotation import STATES
+        self.assertIn(f"const N_STATES = {len(STATES)};", html)
         data = json.loads(html.split('<script id="data" type="application/json">')[1].split("</script>")[0])
         self.assertEqual(data[0]["slabs"][0]["slab"], 3)
 
