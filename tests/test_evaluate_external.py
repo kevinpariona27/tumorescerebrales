@@ -33,6 +33,12 @@ class AggregationTest(unittest.TestCase):
         self.assertAlmostEqual(out.loc["a", "mid"], 0.2)  # relative positions 0.3..0.8 = slabs 13..18
         self.assertAlmostEqual(out.loc["a", "top3"], 0.9)
 
+    def test_single_slice_patient(self):
+        slices = pd.DataFrame({"patient": ["a"], "label": [1], "slab": [7], "p": [0.4]})
+        out = ee.aggregate_patients(slices).set_index("patient")
+        self.assertAlmostEqual(out.loc["a", "top3"], 0.4)
+        self.assertAlmostEqual(out.loc["a", "mid"], 0.4)
+
 
 class MetricsTest(unittest.TestCase):
     def test_sensitivity_specificity_and_auc_per_group(self):

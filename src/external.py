@@ -140,19 +140,31 @@ def read_cq500_zip(path: Path) -> Tuple[np.ndarray, float, str]:
 
 # --- export -----------------------------------------------------------------
 
+def head_crop_box(gray: np.ndarray, margin: float = CROP_MARGIN) -> Optional[Tuple[int, int, int]]:
+    """(top, left, size) of the square around the head mask, or None when no head is found."""
+    mask = head_mask(gray)
+    rows, cols = np.flatnonzero(mask.any(axis=1)), np.flatnonzero(mask.any(axis=0))
+    if rows.size == 0:
+        return None
+    cy, cx = (rows[0] + rows[-1]) / 2, (cols[0] + cols[-1]) / 2
+    half = max(rows[-1] - rows[0], cols[-1] - cols[0]) / 2 * (1 + margin) + 1
+    return int(round(cy - half)), int(round(cx - half)), int(round(2 * half))
+
+
 def crop_to_head(gray: np.ndarray, margin: float = CROP_MARGIN) -> np.ndarray:
     """Square crop around the head mask with a relative margin, zero-padded at the borders.
 
     Normalizes the field of view, which differs between scanners (the Kaggle
     images are mostly framed tightly around the head).
     """
-    mask = head_mask(gray)
-    rows, cols = np.flatnonzero(mask.any(axis=1)), np.flatnonzero(mask.any(axis=0))
-    if rows.size == 0:
+    return apply_crop(gray, head_crop_box(gray, margin))
+
+
+def apply_crop(gray: np.ndarray, box: Optional[Tuple[int, int, int]]) -> np.ndarray:
+    """Cut ``box`` from ``gray`` (zero-padded outside); ``None`` returns the image unchanged."""
+    if box is None:
         return gray
-    cy, cx = (rows[0] + rows[-1]) / 2, (cols[0] + cols[-1]) / 2
-    half = max(rows[-1] - rows[0], cols[-1] - cols[0]) / 2 * (1 + margin) + 1
-    top, left, size = int(round(cy - half)), int(round(cx - half)), int(round(2 * half))
+    top, left, size = box
     out = np.zeros((size, size), dtype=gray.dtype)
     src_r0, src_c0 = max(top, 0), max(left, 0)
     src_r1, src_c1 = min(top + size, gray.shape[0]), min(left + size, gray.shape[1])
