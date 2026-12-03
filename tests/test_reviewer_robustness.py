@@ -140,6 +140,38 @@ class ProbeControlEncoderTest(unittest.TestCase):
             _encoder("other", "mobilenetv4")
 
 
+class MedicalEncoderTest(unittest.TestCase):
+    def test_medical_encoder_is_one_architecture_and_others_keep_models(self):
+        from src.domain_shift import encoder_models
+
+        self.assertEqual(encoder_models("biomedclip", ["mobilenetv4", "repvit"]), ["vit-b16"])
+        self.assertEqual(encoder_models("imagenet", ["mobilenetv4", "repvit"]), ["mobilenetv4", "repvit"])
+
+    def test_biomedclip_uses_clip_normalization_and_others_imagenet(self):
+        from torchvision import transforms
+        from src.domain_shift import encoder_transform
+
+        def norm(tf):
+            return next(t for t in tf.transforms if isinstance(t, transforms.Normalize))
+
+        self.assertAlmostEqual(norm(encoder_transform("biomedclip", 224)).mean[0], 0.48145466)
+        self.assertAlmostEqual(norm(encoder_transform("imagenet", 224)).mean[0], 0.485)
+
+    def test_biomedclip_encoder_loads_vision_trunk(self):
+        import torch
+        from src.domain_shift import BIOMEDCLIP_REPO, _biomedclip_weights, _encoder
+
+        try:
+            path = _biomedclip_weights(local_only=True)
+        except Exception:
+            self.skipTest(f"{BIOMEDCLIP_REPO} weights not in the local cache")
+        net = _encoder("biomedclip", "vit-b16").eval()
+        ref = torch.load(path, map_location="cpu", weights_only=True)["visual.trunk.patch_embed.proj.weight"]
+        self.assertTrue(torch.equal(net.patch_embed.proj.weight, ref))
+        with torch.inference_mode():
+            self.assertEqual(tuple(net(torch.zeros(1, 3, 224, 224)).shape), (1, 768))
+
+
 class HarmonizationTest(unittest.TestCase):
     def test_match_to_reference_maps_head_pixels_and_keeps_background(self):
         from src.robustness import match_to_reference, reference_quantiles

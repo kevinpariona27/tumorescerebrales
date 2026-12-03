@@ -36,7 +36,13 @@ from src.masking import head_mask
 from src.train_comparison import MODELS_CATALOG, BrainTumorCTDataset, get_data_transforms
 
 MODELS = ["mobilenetv4", "repvit", "shvit", "mobilenetv3", "resnet18"]
-ENCODERS = ("imagenet", "kaggle", "random")
+ENCODERS = ("imagenet", "kaggle", "random", "biomedclip")
+# Medical-domain baseline: BiomedCLIP vision tower (ViT-B/16, PMC-15M), one architecture.
+BIOMEDCLIP_REPO = "microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224"
+BIOMEDCLIP_REVISION = "9f341de24bfb00180f1b847274256e9b65a3a32e"
+BIOMEDCLIP_MODEL = "vit-b16"
+CLIP_MEAN = (0.48145466, 0.4578275, 0.40821073)
+CLIP_STD = (0.26862954, 0.26130258, 0.27577711)
 RANDOM_ENCODER_SEED = 0
 C_GRID = (1e-4, 1e-3, 1e-2, 1e-1, 1.0)
 KAGGLE_CKPT = "results/masked_ckpt/group_cv/seed42/t3_full/fold0/checkpoints/best_{model}.pt"
@@ -124,7 +130,41 @@ def load_images(cfg: Dict, manifests: Sequence[str]) -> pd.DataFrame:
     return pd.concat([kaggle, ext], ignore_index=True)
 
 
+def encoder_models(kind: str, models: Sequence[str]) -> List[str]:
+    """Model keys an encoder kind is run with; the medical encoder has a single architecture."""
+    return [BIOMEDCLIP_MODEL] if kind == "biomedclip" else list(models)
+
+
+def encoder_transform(kind: str, img_size: int):
+    """Evaluation transform; BiomedCLIP expects CLIP normalization instead of ImageNet's."""
+    from torchvision import transforms
+
+    _, eval_tf = get_data_transforms(img_size)
+    if kind != "biomedclip":
+        return eval_tf
+    return transforms.Compose([transforms.Normalize(CLIP_MEAN, CLIP_STD) if isinstance(t, transforms.Normalize) else t
+                               for t in eval_tf.transforms])
+
+
+def _biomedclip_weights(local_only: bool = False) -> str:
+    from huggingface_hub import hf_hub_download
+
+    return hf_hub_download(BIOMEDCLIP_REPO, "open_clip_pytorch_model.bin", revision=BIOMEDCLIP_REVISION,
+                           local_files_only=local_only)
+
+
+def _biomedclip_encoder() -> torch.nn.Module:
+    """BiomedCLIP vision trunk as a timm ViT-B/16; features are the CLS token (768-d) before the CLIP projection."""
+    state = torch.load(_biomedclip_weights(), map_location="cpu", weights_only=True)
+    prefix = "visual.trunk."
+    net = timm.create_model("vit_base_patch16_224", pretrained=False, num_classes=0)
+    net.load_state_dict({k[len(prefix):]: v for k, v in state.items() if k.startswith(prefix)})
+    return net
+
+
 def _encoder(kind: str, model_key: str) -> torch.nn.Module:
+    if kind == "biomedclip":
+        return _biomedclip_encoder()
     timm_id = MODELS_CATALOG[model_key]["timm_id"]
     if kind == "imagenet":
         return timm.create_model(timm_id, pretrained=True, num_classes=0)
@@ -149,7 +189,7 @@ def deep_features(kind: str, model_key: str, images: pd.DataFrame, img_size: int
         data = np.load(cache, allow_pickle=False)
         if np.array_equal(data["paths"], keys):
             return data["features"]
-    _, eval_tf = get_data_transforms(img_size)
+    eval_tf = encoder_transform(kind, img_size)
     ds = BrainTumorCTDataset([Path(p) for p in images.path], images.label.to_numpy(), transform=eval_tf,
                              cache_size=img_size, mask_background=True)
     model = _encoder(kind, model_key).to(device).eval()
@@ -216,7 +256,7 @@ def main() -> None:
 
     feats = {("histogram", "-"): histogram_features(images, img_size, feat_dir)}
     for kind in args.encoders:
-        for m in args.models:
+        for m in encoder_models(kind, args.models):
             feats[(kind, m)] = deep_features(kind, m, images, img_size, device, feat_dir)
             print(f"features {kind}/{m}: {feats[(kind, m)].shape}", flush=True)
 
