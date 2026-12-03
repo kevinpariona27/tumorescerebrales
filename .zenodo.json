@@ -1,0 +1,11 @@
+{
+  "title": "Exactitud interna no es generalización: redes ligeras para detectar tumores cerebrales en tomografía computarizada (código)",
+  "upload_type": "software",
+  "description": "Code, leak-free grouped splits and analysis scripts comparing MobileNetV4, RepViT and SHViT (with MobileNetV3 and ResNet18 baselines) for brain tumor detection in CT, including shortcut analysis, external validation and robustness experiments. Datasets are not redistributed.",
+  "creators": [
+    {"name": "Pariona Vilca, Kevin Maik", "affiliation": "Universidad Nacional de San Cristóbal de Huamanga"}
+  ],
+  "license": "MIT",
+  "language": "spa",
+  "keywords": ["brain tumor", "computed tomography", "transfer learning", "shortcut learning", "external validation"]
+}
