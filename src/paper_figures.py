@@ -42,7 +42,7 @@ PATHS = {
     "masked_dir": "results/masked/group_cv",
     "metadata": "results/clinical/metadata.csv",
     "pareto": "results/masked/stats/pareto.csv",
-    "patient_scores": "results/external/patient_scores.csv",
+    "patient_scores": "results/external_15/patient_scores.csv",
     "dataset_dir": "C:/Users/kevin/Downloads/Brain Tumor CT scan Images",
 }
 
@@ -85,7 +85,7 @@ def subgroup_counts(meta: pd.DataFrame) -> pd.DataFrame:
 
 
 def patient_ensemble(scores: pd.DataFrame, score: str = "top3") -> pd.DataFrame:
-    """Mean patient score over seeds, per model."""
+    """Mean patient score over runs (seeds and folds), per model."""
     keys = ["model_key", "patient", "group", "label"]
     return scores.groupby(keys, as_index=False)[score].mean().rename(columns={score: "score"})
 
@@ -290,7 +290,7 @@ def fig_reliability(n_bins: int = 10) -> plt.Figure:
 
 
 def fig_external_scores() -> plt.Figure:
-    """Patient scores (seed ensemble) per external group; the dashed line is the 0.5 threshold."""
+    """Patient scores (run ensemble) per external group; the dashed line is the 0.5 threshold."""
     ext = patient_ensemble(pd.read_csv(resolve_path(PATHS["patient_scores"])))
     groups = list(GROUPS)
     fig, ax = plt.subplots(figsize=(FULL_W, 2.0))
@@ -345,7 +345,7 @@ def fig_external_probe() -> plt.Figure:
     """Patient AUROC on the same-site SYSU cohort: frozen Kaggle model vs linear probes fitted on external data."""
     probe = pd.read_csv(resolve_path("results/domain_shift/external_probe.csv"))
     probe = probe[probe.cohort == "sysu"].set_index(["encoder", "model_key"])
-    ens = pd.read_csv(resolve_path("results/external/ensemble_ci.csv"))
+    ens = pd.read_csv(resolve_path("results/external_15/ensemble_ci.csv"))
     fig, ax = plt.subplots(figsize=(COL_W, 2.4))
     rows = [("kaggle_frozen", "Modelo Kaggle sin ajuste", "#999999", -0.22),
             ("imagenet", "Sonda sobre ImageNet", "#0072B2", 0.0), ("kaggle", "Sonda sobre modelo Kaggle", "#D55E00", 0.22)]

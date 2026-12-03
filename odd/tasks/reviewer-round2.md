@@ -14,12 +14,12 @@ Branch: feat/reviewer-round2 (from feat/phase0-1-leakfree-splits). Delivery: ask
 
 ## Tasks
 
-- [ ] T1 S3 inline - `run_grid --save_checkpoints`, `evaluate_external --folds`; retrain masked T3 folds 1-4 (60 runs, background); evaluate 15 runs per model.
+- [x] T1 S3 inline - `run_grid --save_checkpoints`, `evaluate_external --folds`; retrain masked T3 folds 1-4 (60 runs, background); evaluate 15 runs per model.
 - [x] T2 S4 inline - CAM of the linear probe on external slices; fraction inside the brain.
 - [x] T3 S5 inline - decimal point, citation fixes, author-year reference list, larger figure text.
 - [x] T4 S2 inline - rewrite sections 1.4-1.6.
 - [x] T5 S6 inline - sensitivity of H1 excluding the tuning images from test sets.
-- [ ] T6 S1-S6 inline - update paper with T1-T5 results, rebuild PDF.
+- [x] T6 S1-S6 inline - update paper with T1-T5 results, rebuild PDF.
 
 ## Log
 
@@ -28,3 +28,4 @@ Branch: feat/reviewer-round2 (from feat/phase0-1-leakfree-splits). Delivery: ask
 - L3 Commits: T1 code 7a490ca; T3 36c2f5f; T4 bd590c9; T5 00bc2d8 (H1 unchanged: RepViT-MNV4 +0.016, Holm p 0.076 without the 528 tuning-validation images); T2 504c5fd.
 - L4 T2 result: probe Grad-CAM. ImageNet RepViT probe puts 23% of tumor CAM inside the skull (area 30%) and 54% on the blanked background; Kaggle ResNet18 probe 58% inside (area 33%). For the 80 skull-base tumors, 43% / 63% of the top-3 slices lie in the upper half of the stack. The probe AUROC 0.90 is not lesion detection; abstract, discussion and conclusions reworded.
 - L5 Bug found and fixed during T2: ProbeNet logits [-z, z] gave sigmoid(2z); now [0, z], pinned by test.
+- L6 T1 result: 75 checkpoints (5 models x 3 seeds x 5 folds). 15-run ensemble AUROC vs same-site negatives 0.47-0.55 (was 0.47-0.57 with fold 0), per-run means 0.48-0.55, specificity <= 0.03, patient ECE 0.63-0.68. Paper table, text, figures (roc, external_scores, external_probe) and CLAIM item 27 updated; limitation narrowed to harmonization and probe.

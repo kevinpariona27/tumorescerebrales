@@ -66,7 +66,7 @@
 \multicolumn{4}{@{}l}{\textit{Métodos: entrenamiento}} \\
 25 & Procedimiento e hiperparámetros & Sí & Entrenamiento: AdamW, lote 32, coseno, 20 épocas, paciencia 5, búsqueda de tasa de aprendizaje en validación. \\
 26 & Selección del modelo & Sí & Entrenamiento: mejor época por validación; la prueba no se consulta para elegir hiperparámetros. \\
-27 & Conjuntos de modelos & Sí & Validación Externa: promedio de las probabilidades por paciente de los modelos de 3 semillas. \\
+27 & Conjuntos de modelos & Sí & Validación Externa: promedio de las probabilidades por paciente de los 15 modelos (3 semillas $\times$ 5 particiones); también se informan las corridas individuales. \\
 \multicolumn{4}{@{}l}{\textit{Métodos: evaluación}} \\
 28 & Métricas & Sí & Análisis Estadístico ($F_1$ macro, AUROC, sensibilidad, especificidad, ECE, Brier); comparación con trabajos previos en la Revisión de la Literatura. \\
 29 & Incertidumbre y pruebas estadísticas & Sí & Análisis Estadístico: IC 95\%, $t$ corregida (principal), McNemar, Holm; \textit{bootstrap} de pacientes en la validación externa. \\
