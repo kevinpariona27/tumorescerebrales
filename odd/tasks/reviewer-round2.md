@@ -15,13 +15,16 @@ Branch: feat/reviewer-round2 (from feat/phase0-1-leakfree-splits). Delivery: ask
 ## Tasks
 
 - [ ] T1 S3 inline - `run_grid --save_checkpoints`, `evaluate_external --folds`; retrain masked T3 folds 1-4 (60 runs, background); evaluate 15 runs per model.
-- [ ] T2 S4 inline - CAM of the linear probe on external slices; fraction inside the brain.
-- [ ] T3 S5 inline - decimal point, citation fixes, author-year reference list, larger figure text.
-- [ ] T4 S2 inline - rewrite sections 1.4-1.6.
-- [ ] T5 S6 inline - sensitivity of H1 excluding the tuning images from test sets.
+- [x] T2 S4 inline - CAM of the linear probe on external slices; fraction inside the brain.
+- [x] T3 S5 inline - decimal point, citation fixes, author-year reference list, larger figure text.
+- [x] T4 S2 inline - rewrite sections 1.4-1.6.
+- [x] T5 S6 inline - sensitivity of H1 excluding the tuning images from test sets.
 - [ ] T6 S1-S6 inline - update paper with T1-T5 results, rebuild PDF.
 
 ## Log
 
 - L1 (2026-12-02) User: "me dijeron estas recomendaciones sobre el idioma mantenlo en español aun;" followed by the pasted review (major critiques 1-5, minor critiques, roadmap for Q1/Q2/Q3).
 - L2 Only fold-0 checkpoints exist (results/masked_ckpt). 15 fold-0 runs took 64 min, so folds 1-4 need about 4.5 h on the RTX 4050.
+- L3 Commits: T1 code 7a490ca; T3 36c2f5f; T4 bd590c9; T5 00bc2d8 (H1 unchanged: RepViT-MNV4 +0.016, Holm p 0.076 without the 528 tuning-validation images); T2 504c5fd.
+- L4 T2 result: probe Grad-CAM. ImageNet RepViT probe puts 23% of tumor CAM inside the skull (area 30%) and 54% on the blanked background; Kaggle ResNet18 probe 58% inside (area 33%). For the 80 skull-base tumors, 43% / 63% of the top-3 slices lie in the upper half of the stack. The probe AUROC 0.90 is not lesion detection; abstract, discussion and conclusions reworded.
+- L5 Bug found and fixed during T2: ProbeNet logits [-z, z] gave sigmoid(2z); now [0, z], pinned by test.
