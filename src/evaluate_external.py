@@ -1,7 +1,7 @@
 """Evaluate frozen masked T3 checkpoints on external head CT (patient-level).
 
-Slices come from ``src.external``. Each checkpoint (fold 0 of every seed)
-scores every slice with the training preprocessing (resize, head mask,
+Slices come from ``src.external``. Each checkpoint (by default fold 0 of
+every seed; ``--folds 0 1 2 3 4`` uses all 15 runs per model) scores every slice with the training preprocessing (resize, head mask,
 normalize). Labels are patient-level, so slice probabilities are aggregated
 per patient: the primary score is the mean of the 3 highest slices; max and
 mean are secondary. Nothing is tuned on external data: the threshold is 0.5.
@@ -41,7 +41,7 @@ def aggregate_patients(slices: pd.DataFrame, k: int = 3, mid: tuple = MID_RANGE)
     """Patient scores from slice probabilities ``p``: mean of the top ``k``, max, mean, and (post hoc)
     ``mid``: mean over slices whose relative position in the selected stack lies in ``mid``
     (0 = most inferior), which leaves out skull-base and vertex slices."""
-    keys = [c for c in ("model_key", "seed", "source", "group", "patient", "label") if c in slices.columns]
+    keys = [c for c in ("model_key", "seed", "fold", "source", "group", "patient", "label") if c in slices.columns]
 
     def agg(g: pd.DataFrame) -> pd.Series:
         p = g.p.to_numpy()
@@ -105,6 +105,10 @@ def bootstrap_ci(patients: pd.DataFrame, score: str = PRIMARY, n_boot: int = 200
 
 # --- inference ----------------------------------------------------------------
 
+def checkpoint_path(ckpt_root: Path, seed: int, fold: int, model_key: str) -> Path:
+    return ckpt_root / f"seed{seed}" / "t3_full" / f"fold{fold}" / "checkpoints" / f"best_{model_key}.pt"
+
+
 def predict_slices(model_key: str, ckpt: Path, manifest: pd.DataFrame, img_size: int, device: torch.device,
                    batch_size: int = 64) -> np.ndarray:
     _, eval_tf = get_data_transforms(img_size=img_size)
@@ -121,7 +125,7 @@ def predict_slices(model_key: str, ckpt: Path, manifest: pd.DataFrame, img_size:
 
 
 def summarize_over_seeds(per_seed: pd.DataFrame) -> pd.DataFrame:
-    value_cols = [c for c in per_seed.columns if c not in ("model_key", "seed", "score") and not c.startswith("n_")]
+    value_cols = [c for c in per_seed.columns if c not in ("model_key", "seed", "fold", "score") and not c.startswith("n_")]
     g = per_seed.groupby(["model_key", "score"])[value_cols]
     out = g.mean().add_suffix("_mean").join(g.min().add_suffix("_min")).join(g.max().add_suffix("_max"))
     return out.reset_index()
@@ -135,7 +139,7 @@ def _md(df: pd.DataFrame, fmt: str = ".3f") -> str:
 
 
 def write_report(out_dir: Path, manifest: pd.DataFrame, summary: pd.DataFrame, ensemble: pd.DataFrame,
-                 seeds: Sequence[int]) -> None:
+                 seeds: Sequence[int], folds: Sequence[int] = (0,)) -> None:
     counts = manifest.groupby(["source", "group"]).agg(patients=("patient", "nunique"),
                                                        slices=("path", "size")).reset_index()
     prim = summary[summary.score == PRIMARY]
@@ -149,14 +153,14 @@ def write_report(out_dir: Path, manifest: pd.DataFrame, summary: pd.DataFrame, e
     ens_cols = ["model_key", "sensitivity", "spec_cerebrovascular-disease", "spec_cq500-normal",
                 "auc_vs_cerebrovascular-disease", "auc_vs_cq500-normal"]
     report = [
-        "# External validation (frozen masked T3, fold 0)", "",
-        f"Seeds: {list(seeds)}. Patient score: mean of the 3 highest slice probabilities; threshold 0.5, "
+        "# External validation (frozen masked T3)", "",
+        f"Seeds: {list(seeds)}. Folds: {list(folds)}. Patient score: mean of the 3 highest slice probabilities; threshold 0.5, "
         "not tuned on external data.",
         "Tumors and CQ500 normals come from different sources; cerebrovascular cases are same-site negatives.", "",
         _md(counts, ".0f"), "",
-        "## Mean (min, max) over seeds", "", _md(prim[cols]), "",
+        "## Mean (min, max) over runs (seed x fold)", "", _md(prim[cols]), "",
         "## Sensitivity per tumor type (mean over seeds)", "", _md(prim[sens_cols]), "",
-        "## Seed ensemble (mean probability over seeds), patient bootstrap 95% CI", "",
+        "## Run ensemble (mean probability over seeds and folds), patient bootstrap 95% CI", "",
         _md(ens_wide[[c for c in ens_cols if c in ens_wide.columns]]), "",
         "## AUROC by patient aggregation (mean over seeds)", "",
         "`mid` (post hoc) averages the slices between 30% and 80% of the selected stack, leaving out skull base "
@@ -175,6 +179,7 @@ def main() -> None:
                                                            "D:/datasets/external/prepared/manifest_cq500.csv"])
     parser.add_argument("--ckpt_root", type=str, default="results/masked_ckpt/group_cv")
     parser.add_argument("--seeds", nargs="+", type=int, default=[42, 1337, 2024])
+    parser.add_argument("--folds", nargs="+", type=int, default=[0])
     parser.add_argument("--models", nargs="+", default=["mobilenetv4", "repvit", "shvit", "mobilenetv3", "resnet18"])
     parser.add_argument("--output_dir", type=str, default="results/external")
     parser.add_argument("--n_boot", type=int, default=2000)
@@ -196,21 +201,23 @@ def main() -> None:
         print(f"Reusing {slice_file} ({len(slices)} rows)")
     else:
         frames = []
-        for seed in args.seeds:
-            for m in args.models:
-                ckpt = ckpt_root / f"seed{seed}" / "t3_full" / "fold0" / "checkpoints" / f"best_{m}.pt"
-                if not ckpt.is_file():
-                    raise SystemExit(f"missing checkpoint {ckpt}")
-                p = predict_slices(m, ckpt, manifest, img_size, device)
-                frames.append(manifest.assign(model_key=m, seed=seed, p=p))
-                print(f"seed {seed} {m}: {len(p)} slices", flush=True)
+        runs = [(seed, fold, m) for seed in args.seeds for fold in args.folds for m in args.models]
+        missing = [str(checkpoint_path(ckpt_root, *r)) for r in runs if not checkpoint_path(ckpt_root, *r).is_file()]
+        if missing:
+            raise SystemExit("missing checkpoints:\n" + "\n".join(missing))
+        for seed, fold, m in runs:
+            p = predict_slices(m, checkpoint_path(ckpt_root, seed, fold, m), manifest, img_size, device)
+            frames.append(manifest.assign(model_key=m, seed=seed, fold=fold, p=p))
+            print(f"seed {seed} fold {fold} {m}: {len(p)} slices", flush=True)
         slices = pd.concat(frames, ignore_index=True)
         slices.to_csv(slice_file, index=False)
     patients = aggregate_patients(slices)
     patients.to_csv(out_dir / "patient_scores.csv", index=False)
 
-    per_seed = pd.DataFrame([{"model_key": m, "seed": s, "score": sc, **patient_metrics(g, sc)}
-                             for (m, s), g in patients.groupby(["model_key", "seed"]) for sc in SCORES])
+    if "fold" not in patients.columns:  # slice files written before --folds existed
+        patients["fold"] = 0
+    per_seed = pd.DataFrame([{"model_key": m, "seed": s, "fold": f, "score": sc, **patient_metrics(g, sc)}
+                             for (m, s, f), g in patients.groupby(["model_key", "seed", "fold"]) for sc in SCORES])
     per_seed.to_csv(out_dir / "metrics_per_seed.csv", index=False)
     summary = summarize_over_seeds(per_seed)
     summary.to_csv(out_dir / "summary.csv", index=False)
@@ -220,7 +227,7 @@ def main() -> None:
     ensemble = pd.concat([bootstrap_ci(g, sc, n_boot=args.n_boot).assign(model_key=m, score=sc)
                           for m, g in ensemble_scores.groupby("model_key") for sc in SCORES], ignore_index=True)
     ensemble.to_csv(out_dir / "ensemble_ci.csv", index=False)
-    write_report(out_dir, manifest, summary, ensemble, args.seeds)
+    write_report(out_dir, manifest, summary, ensemble, args.seeds, args.folds)
 
 
 if __name__ == "__main__":

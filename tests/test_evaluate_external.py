@@ -65,6 +65,29 @@ class MetricsTest(unittest.TestCase):
         self.assertAlmostEqual(out.sensitivity_max, 0.9)
         self.assertNotIn("n_tumor_mean", out.index)
 
+    def test_summary_over_runs_ignores_fold_column(self):
+        per_run = pd.DataFrame([{"model_key": "a", "seed": s, "fold": f, "score": "top3", "sensitivity": v}
+                                for s, f, v in ((1, 0, 0.5), (1, 1, 0.7), (2, 0, 0.9))])
+        out = ee.summarize_over_seeds(per_run).iloc[0]
+        self.assertAlmostEqual(out.sensitivity_mean, 0.7)
+        self.assertNotIn("fold_mean", out.index)
+
+
+class RunsTest(unittest.TestCase):
+    def test_each_fold_is_a_separate_run(self):
+        slices = pd.DataFrame({"model_key": "m", "seed": 1, "fold": [0, 0, 1, 1], "patient": "a", "label": 1,
+                               "p": [0.2, 0.4, 0.6, 0.8]})
+        out = ee.aggregate_patients(slices).set_index("fold")
+        self.assertEqual(len(out), 2)
+        self.assertAlmostEqual(out.loc[0, "mean"], 0.3)
+        self.assertAlmostEqual(out.loc[1, "mean"], 0.7)
+
+    def test_checkpoint_path_per_seed_and_fold(self):
+        from pathlib import Path
+
+        path = ee.checkpoint_path(Path("root"), 1337, 3, "repvit")
+        self.assertEqual(path, Path("root/seed1337/t3_full/fold3/checkpoints/best_repvit.pt"))
+
 
 if __name__ == "__main__":
     unittest.main()
