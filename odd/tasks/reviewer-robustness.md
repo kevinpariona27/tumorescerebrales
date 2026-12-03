@@ -36,8 +36,8 @@ Review priority list accepted by the user ("Sí, los de prioridad"):
 | T5 | S5 | inline | done | fad747d (code) |
 | T6 | S6 | inline | done | 0ad0cea |
 | T7 | S7 | inline | done | 9f4d0ab |
-| T8 | S8 | inline | code done; run in background | |
-| T9 | S9 | inline | done | (this commit) |
+| T8 | S8 | inline | done | 43a58e9 (code), (this commit) |
+| T9 | S9 | inline | done | 4130c90, bc66f3e |
 
 Route evidence: one coherent experiment set on shared training code; no parallel writer reason. GPU forecast: S2 25 runs + S3 15 runs at ~6 min/run, about 4 h, run in background.
 
@@ -60,3 +60,4 @@ Route evidence: one coherent experiment set on shared training code; no parallel
 - L15 (2026-12-02) User: "Sí, descargalo" (BiomedCLIP open_clip_pytorch_model.bin, 784 MB, revision 9f341de). Vision trunk maps 1:1 onto timm vit_base_patch16_224; features = CLS token 768-d, CLIP normalization.
 - L16 (2026-12-02) User: "queremos obtener un buen nivel en nuestra investigacion y aprobar el curso talvez no un nivel q1 pero si talvez un vinel q2 o q3 o q4".
 - L17 (2026-12-02) User: "implementemos todo eso menos el 1 el idioma ya despues lo veremos , por ahora tengamoslo en español". CLAIM 2024 unreachable (RSNA 403, PMC captcha); CLAIM 2020 (42 items, the version the paper cites) used. Pending user actions: make the GitHub repo public, link Zenodo and cut a release for the DOI; declare funding (CLAIM item 42).
+- L18 T8 result: BiomedCLIP probe on SYSU 0.86 [0.78, 0.93] (ImageNet 0.75-0.90, best RepViT 0.90); cohort all 0.95; domain classifier AUROC 1.00. Medical pretraining gives no clear advantage. Paper and CLAIM item 24 updated; reference Zhang et al. 2025 NEJM AI verified on Crossref.

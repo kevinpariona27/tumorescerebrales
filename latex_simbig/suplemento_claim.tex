@@ -62,7 +62,7 @@
 \multicolumn{4}{@{}l}{\textit{Métodos: modelo}} \\
 22 & Arquitectura & Sí & Modelos y Tratamientos: arquitecturas publicadas de \texttt{timm} con sus referencias; únicas modificaciones: cabeza binaria y capas descongeladas por tratamiento. \\
 23 & Software y versiones & Parcial & Repositorio (\texttt{requirements.txt}, \texttt{configs/environment.json}); el manuscrito nombra las bibliotecas pero no sus versiones. \\
-24 & Inicialización & Sí & Modelos y Tratamientos: pesos de ImageNet de \texttt{timm}; controles con inicialización aleatoria de semilla fija (Cambio de Dominio y Sonda Lineal Externa). \\
+24 & Inicialización & Sí & Modelos y Tratamientos: pesos de ImageNet de \texttt{timm}; controles con inicialización aleatoria de semilla fija y codificador BiomedCLIP de revisión fijada (Cambio de Dominio y Sonda Lineal Externa). \\
 \multicolumn{4}{@{}l}{\textit{Métodos: entrenamiento}} \\
 25 & Procedimiento e hiperparámetros & Sí & Entrenamiento: AdamW, lote 32, coseno, 20 épocas, paciencia 5, búsqueda de tasa de aprendizaje en validación. \\
 26 & Selección del modelo & Sí & Entrenamiento: mejor época por validación; la prueba no se consulta para elegir hiperparámetros. \\
