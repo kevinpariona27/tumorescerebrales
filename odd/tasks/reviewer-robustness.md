@@ -22,6 +22,9 @@ Review priority list accepted by the user ("Sí, los de prioridad"):
 
 - S7 (remaining review items, after user "Continua") External power (Hanley-McNeil minimum detectable AUROC), CQ500 cohort flow and contrast status, CQ500 specificity and external calibration in the paper, one primary latency figure with CPU threads, abstract tone (Ayacucho) and new shortcut evidence, limitations for disease spectrum and missing medical-encoder baseline.
 
+- S8 Medical-encoder baseline (BiomedCLIP ViT-B/16, frozen) in the domain classifier and external probe, next to ImageNet, Kaggle and controls.
+- S9 (user: "implementemos todo eso menos el 1 el idioma") Journal format with the course line kept behind a switch, public-release metadata (LICENSE MIT, CITATION.cff, .zenodo.json, README), CLAIM 2020 checklist as supplement. Paper stays in Spanish.
+
 ## Tasks
 
 | ID | Specs | Route | Status | Commit |
@@ -32,7 +35,9 @@ Review priority list accepted by the user ("Sí, los de prioridad"):
 | T4 | S4 | inline | done | |
 | T5 | S5 | inline | done | fad747d (code) |
 | T6 | S6 | inline | done | 0ad0cea |
-| T7 | S7 | inline | done | (this commit) |
+| T7 | S7 | inline | done | 9f4d0ab |
+| T8 | S8 | inline | code done; run in background | |
+| T9 | S9 | inline | done | (this commit) |
 
 Route evidence: one coherent experiment set on shared training code; no parallel writer reason. GPU forecast: S2 25 runs + S3 15 runs at ~6 min/run, about 4 h, run in background.
 
@@ -52,3 +57,6 @@ Route evidence: one coherent experiment set on shared training code; no parallel
 - L12 T4 result (harmonized external, 3-seed ensemble, top3): AUROC vs same-hospital cerebrovascular 0.48-0.56 (CIs include 0.5), sensitivity 0.98-1.00, specificity 0.00. Intensity harmonization does not recover discrimination. Paper: results, discussion (mechanism 3) and conclusion updated.
 - L13 (2026-12-02) User: "Continua".
 - L14 T7 result: min detectable AUROC vs 0.5 (80% power, two-sided 0.05) 0.69 with 100/20, 0.60 with 100/220; CI half-width at 0.5 about 0.14. CQ500 flow 491 -> 222 all-reader negatives -> 220 (CT-357 gantry tilt 30 deg, CT-336 no plain series). SYSU contrast not documented. External patient ECE 0.60-0.67 (internal 0.013-0.019); CQ500 specificity <=0.01, so the failure is not explained by cerebrovascular negatives. CPU: Intel 13th gen laptop, 4 threads. Not done (user decisions): medical-encoder baseline, English/journal format, public code DOI, CLAIM/TRIPOD checklist, literature search strings.
+- L15 (2026-12-02) User: "Sí, descargalo" (BiomedCLIP open_clip_pytorch_model.bin, 784 MB, revision 9f341de). Vision trunk maps 1:1 onto timm vit_base_patch16_224; features = CLS token 768-d, CLIP normalization.
+- L16 (2026-12-02) User: "queremos obtener un buen nivel en nuestra investigacion y aprobar el curso talvez no un nivel q1 pero si talvez un vinel q2 o q3 o q4".
+- L17 (2026-12-02) User: "implementemos todo eso menos el 1 el idioma ya despues lo veremos , por ahora tengamoslo en español". CLAIM 2024 unreachable (RSNA 403, PMC captcha); CLAIM 2020 (42 items, the version the paper cites) used. Pending user actions: make the GitHub repo public, link Zenodo and cut a release for the DOI; declare funding (CLAIM item 42).

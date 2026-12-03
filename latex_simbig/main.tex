@@ -18,6 +18,10 @@
 \usetikzlibrary{positioning,arrows.meta}
 \usepackage{hyperref}
 
+% Course version (with course and instructor line) or journal submission version.
+\newif\ifcourseversion
+\courseversiontrue % \courseversionfalse for the journal submission
+
 \graphicspath{{figures/}}
 \captionsetup[figure]{font=footnotesize,labelfont=bf,skip=2.5pt}
 
@@ -36,7 +40,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 \rhead{\fontsize{8}{9}\selectfont \thepage}
-\lhead{\fontsize{8}{9}\selectfont \textit{Exactitud interna y generalización en CT cerebral: MobileNetV4, RepViT y SHViT}}
+\lhead{\fontsize{8}{9}\selectfont \textit{Exactitud interna no es generalización en CT cerebral}}
 \renewcommand{\headrulewidth}{0.3pt}
 
 \captionsetup[table]{font=footnotesize,labelfont=bf,skip=2.5pt}
@@ -49,14 +53,16 @@
 \twocolumn[
   \begin{@twocolumnfalse}
     \begin{center}
-      {\fontsize{13}{15.5}\bfseries Exactitud interna no es generalización: comparación de MobileNetV4, RepViT y SHViT para la detección de tumores cerebrales en tomografía computarizada con validación sin fuga, análisis de atajos y validación externa \par}
+      {\fontsize{13}{15.5}\bfseries Exactitud interna no es generalización: redes ligeras para detectar tumores cerebrales en tomografía computarizada \par}
       \vspace{0.25cm}
       {\fontsize{10}{12}\bfseries Kevin Maik Pariona Vilca \par}
       \vspace{0.1cm}
       {\fontsize{8}{9.5} Escuela Profesional de Ingeniería de Sistemas, Facultad de Ingeniería de Minas, Geología y Civil \\
       Universidad Nacional de San Cristóbal de Huamanga, Ayacucho, Perú \\\ \texttt{kevin.pariona.21@unsch.edu.pe} \par}
       \vspace{0.12cm}
+      \ifcourseversion
       {\fontsize{7.5}{9}\itshape Curso: IS-481 Metodología de la Investigación Científica \hspace{0.4cm} Docente: Dr. Jose Yauri \par}
+      \fi
       \vspace{0.25cm}
     \end{center}
 
@@ -240,7 +246,7 @@ La Figura~\ref{fig:pipeline} resume el diseño experimental.
 \end{figure*}
 
 \subsection{Diseño Experimental}
-El estudio es un experimento factorial con medidas repetidas sobre las mismas particiones (Tabla~\ref{tab:diseno}). La unidad experimental es una corrida de entrenamiento, definida por una semilla y una partición, y hay 15 por combinación de factores; la unidad de observación es el corte en la evaluación interna y el paciente en la externa.
+Es un estudio retrospectivo sobre bancos públicos de imágenes. Se plantea como un experimento factorial con medidas repetidas sobre las mismas particiones (Tabla~\ref{tab:diseno}). La unidad experimental es una corrida de entrenamiento, definida por una semilla y una partición, y hay 15 por combinación de factores; la unidad de observación es el corte en la evaluación interna y el paciente en la externa.
 
 \begin{table*}[t]
 \centering
@@ -306,7 +312,7 @@ Se evaluaron los modelos $T_3$ enmascarados de la partición 0 de cada semilla, 
     \item \textbf{CQ500} (Chilamkurthy et al., 2018): de los 491 estudios, 222 no tienen ningún hallazgo según los tres radiólogos. Se usó la serie sin contraste de tejido blando con más cortes, excluyendo las de hueso, contraste y poscontraste. Se descartaron 2 estudios: uno con inclinación del \textit{gantry} de 30$^\circ$ y otro sin serie sin contraste, lo que deja 220.
 \end{itemize}
 La fuente de Sun Yat-sen no documenta si sus CT usan contraste, y no se verificó que la lesión sea visible en los cortes seleccionados. Tampoco se conoce el tipo de tumor de las imágenes de Kaggle.
-Los volúmenes se reconstruyeron en cortes de 5 mm, ventana cerebral (nivel 40, ancho 80 HU), orientación radiológica y recorte cuadrado de la cabeza. Se conservaron los cortes con al menos el 25\% del parénquima del corte máximo. La probabilidad de cada paciente es la media de sus tres cortes más altos. Los intervalos de confianza se obtuvieron por \textit{bootstrap} de pacientes estratificado por grupo (2,000 réplicas). La comparación justa es frente a los negativos cerebrovasculares, porque comparten hospital con los tumores; la comparación frente a CQ500 mezcla el efecto del centro. Con 100 tumores y 20 negativos, el error estándar de Hanley y McNeil (1982) implica que el menor AUROC distinguible de 0.5 con potencia del 80\% ($\alpha = 0.05$, bilateral) es 0.69, y que el IC 95\% en torno a 0.5 tiene una semiamplitud cercana a 0.14; frente a los 220 normales de CQ500, esos valores son 0.60 y 0.07. La calibración externa se mide con el ECE (10 intervalos) sobre la probabilidad de cada paciente.
+Los volúmenes se reconstruyeron en cortes de 5 mm, ventana cerebral (nivel 40, ancho 80 HU), orientación radiológica y recorte cuadrado de la cabeza. Se conservaron los cortes con al menos el 25\% del parénquima del corte máximo. La probabilidad de cada paciente es la media de sus tres cortes más altos; en el conjunto de 3 semillas, se promedian las probabilidades por paciente de los tres modelos. Los intervalos de confianza se obtuvieron por \textit{bootstrap} de pacientes estratificado por grupo (2,000 réplicas). La comparación justa es frente a los negativos cerebrovasculares, porque comparten hospital con los tumores; la comparación frente a CQ500 mezcla el efecto del centro. Con 100 tumores y 20 negativos, el error estándar de Hanley y McNeil (1982) implica que el menor AUROC distinguible de 0.5 con potencia del 80\% ($\alpha = 0.05$, bilateral) es 0.69, y que el IC 95\% en torno a 0.5 tiene una semiamplitud cercana a 0.14; frente a los 220 normales de CQ500, esos valores son 0.60 y 0.07. La calibración externa se mide con el ECE (10 intervalos) sobre la probabilidad de cada paciente.
 
 \subsection{Cambio de Dominio y Sonda Lineal Externa (PE3)}
 Ambos análisis usan las imágenes enmascaradas y dos codificadores congelados por arquitectura: los pesos de ImageNet y los modelos $T_3$ enmascarados de la semilla 42 y la partición 0.
@@ -606,7 +612,7 @@ Respondiendo a la pregunta V2 en su orden: con validación sin fuga y fondo enma
 
 % =========================================================================
 \section*{Declaraciones}
-\noindent\textbf{Código y datos.} El código, las particiones y los scripts de análisis están en un repositorio privado, disponible para el docente y los revisores a solicitud. Los datos son públicos: el banco de Kaggle \textit{Brain Tumor Multimodal Image (CT and MRI)}, la cohorte pareada CT--MRI de la Universidad Sun Yat-sen (Zenodo, licencia CC BY 4.0) y CQ500 (licencia CC BY-NC-SA 4.0).
+\noindent\textbf{Código y datos.} El código, las particiones y los scripts de análisis están disponibles bajo licencia MIT en \url{https://github.com/kevinpariona27/tumorescerebrales}, archivados en Zenodo (DOI por asignar). El cumplimiento de la lista CLAIM (Mongan et al., 2020) se detalla en el material suplementario. Los datos son públicos: el banco de Kaggle \textit{Brain Tumor Multimodal Image (CT and MRI)}, la cohorte pareada CT--MRI de la Universidad Sun Yat-sen (Zenodo, licencia CC BY 4.0) y CQ500 (licencia CC BY-NC-SA 4.0).
 
 \noindent\textbf{Ética.} Solo se usaron imágenes públicas y anonimizadas por sus autores; no se recolectaron datos de pacientes ni se intervino sobre personas.
 
