@@ -16,7 +16,7 @@ Branch: feat/reviewer-round3 (from feat/phase0-1-leakfree-splits). Delivery: ask
 - [x] T1 S1,S2,S4 inline - reword external and probe claims in abstract, contributions, results, discussion, conclusions.
 - [x] T2 S5 inline - hypothesis table latencies from the interleaved protocol; rename LOEO; replace F1 control with checkpoint-vs-reported comparison.
 - [x] T3 S6 inline - drop "único trabajo"; limit the gap to CT; cite the 2026 MRI preprints if identifiable.
-- [ ] T4 S3 inline - lesion annotation page (cecfda2, 739a70d) built for 100 tumor patients; waiting for the user's annotations, then `src.lesion_annotation analyse` and paper update.
+- [x] T4 S3 dropped by user - declared as limitation; annotation tool kept for a future radiologist.
 
 ## Log
 
@@ -25,3 +25,4 @@ Branch: feat/reviewer-round3 (from feat/phase0-1-leakfree-splits). Delivery: ask
 - L3 SYSU zips hold CT-BRAIN, CT-BONE, CE-T1W (and NCE-T1W for pituitary); no lesion masks.
 - L4 T1-T3 done: claims limited to same-site negatives, CQ500 range 0.39-0.59 reported, probe framed as possibly separating pathology or protocol; H2 latencies from the interleaved protocol (3.20 ms [3.17, 3.22]); LOEO renamed to single-export training; F1 control replaced by the 75-run checkpoint comparison; novelty limited to CT, citing Vangala et al., Asare, Li and Oluwadare (arXiv 2610.00421, 2611.11793, 2611.28161; abstracts verified, PDFs not read).
 - L5 (2026-12-03) User chose "Build annotation tool". CE-T1W is already on the CT grid (same canonical affine; some files differ only by a z flip), so no registration is needed. Page: results/lesion_annotation/index.html (100 patients, slabs checked against the external manifest, 0 skipped); export goes to annotations/sysu_lesion_slabs.json. Fixed aggregate_patients crash on single-slice patients.
+- L6 (2026-12-03) User: "osea pero yo no soy radilogo nose como marcar creo que eso ya lo deberiamos dejar afuera". Lesion check dropped; limitation in main.tex now states that the cohort has CE-T1W aligned with CT, that annotation needs a radiologist, and that the repository includes the tool.
