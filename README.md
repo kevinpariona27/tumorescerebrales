@@ -5,7 +5,7 @@ Código, particiones y scripts de análisis del artículo *Exactitud interna no 
 **Autor:** Kevin Maik Pariona Vilca, Universidad Nacional de San Cristóbal de Huamanga (UNSCH).
 **Origen:** trabajo del curso IS-481 Metodología de la Investigación Científica (docente: Dr. Jose Yauri).
 **Licencia del código:** MIT (ver [`LICENSE`](LICENSE)). Los datos no se redistribuyen; ver la sección 2.
-**Cómo citar:** ver [`CITATION.cff`](CITATION.cff).
+**Cómo citar:** ver [`CITATION.cff`](CITATION.cff). DOI: [10.5281/zenodo.24765848](https://doi.org/10.5281/zenodo.24765848).
 
 ### Propuesta de Investigación Aprobada
 > **"Comparación del desempeño y la eficiencia computacional de MobileNetV4, RepViT y SHViT para la clasificación de imágenes de tumores cerebrales en tomografía computarizada mediante transferencia de aprendizaje."**
@@ -358,4 +358,4 @@ Las salidas se guardan en [`results/`](results/) y [`results/plots/`](results/pl
 
 ## 7. Licencia y cita
 
-El código se distribuye bajo licencia MIT. Los conjuntos de datos conservan sus licencias originales y deben obtenerse de sus fuentes. Para citar este trabajo, use los metadatos de [`CITATION.cff`](CITATION.cff); el DOI de Zenodo se añadirá al publicar la primera versión.
+El código se distribuye bajo licencia MIT. Los conjuntos de datos conservan sus licencias originales y deben obtenerse de sus fuentes. Para citar este trabajo, use los metadatos de [`CITATION.cff`](CITATION.cff); la versión 1.0.0 está archivada en Zenodo con DOI [10.5281/zenodo.24765848](https://doi.org/10.5281/zenodo.24765848), y el DOI [10.5281/zenodo.24765847](https://doi.org/10.5281/zenodo.24765847) apunta siempre a la última versión.
