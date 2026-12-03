@@ -337,7 +337,7 @@ def fig_domain_pca(model_key: str = "mobilenetv4", max_per_group: int = 1500) ->
         ax.scatter(z[idx, 0], z[idx, 1], s=2, color=color, alpha=0.4, lw=0, label=None if label in seen else label)
         seen.add(label)
     ax.set(xlabel="CP 1", ylabel="CP 2")
-    ax.legend(frameon=False, markerscale=4, fontsize=6.5, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.22))
+    ax.legend(frameon=False, markerscale=4, ncol=2, loc="upper center", bbox_to_anchor=(0.5, -0.22))
     return fig
 
 
@@ -364,9 +364,12 @@ def fig_external_probe() -> plt.Figure:
     ax.set_yticks(range(len(MODELS)), [NAMES[m] for m in MODELS])
     ax.invert_yaxis()
     ax.set(xlabel="AUROC por paciente (100 tumores frente a 20 cerebrovasculares)", xlim=(0.2, 1.0))
-    ax.legend(frameon=False, fontsize=6.5, ncol=3, loc="lower center", bbox_to_anchor=(0.45, 1.0),
+    ax.legend(frameon=False, ncol=2, loc="lower center", bbox_to_anchor=(0.45, 1.0),
               handletextpad=0.2, columnspacing=0.8)
     return fig
+
+
+GRADCAM_STYLE = {"panel_in": 1.1, "fontsize": 8, "names": NAMES, "dpi": 300}  # printed at 0.6 textwidth
 
 
 def fig_gradcam(out_dir: Path) -> None:
@@ -381,9 +384,9 @@ def fig_gradcam(out_dir: Path) -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     models = ["mobilenetv4", "repvit", "shvit"]
     overlay_figure(models, resolve_path("results/phase5/group_cv/seed42/t3_full/fold0/checkpoints"), picks, 224,
-                   device, out_dir / "gradcam_original.png", masked_input=False)
+                   device, out_dir / "gradcam_original.png", masked_input=False, **GRADCAM_STYLE)
     overlay_figure(models, resolve_path("results/masked_ckpt/group_cv/seed42/t3_full/fold0/checkpoints"), picks, 224,
-                   device, out_dir / "gradcam_masked.png", masked_input=True)
+                   device, out_dir / "gradcam_masked.png", masked_input=True, **GRADCAM_STYLE)
 
 
 FIGURES = {"dataset": fig_dataset, "examples": fig_examples, "training_curves": fig_training_curves,
