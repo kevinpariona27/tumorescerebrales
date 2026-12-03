@@ -8,7 +8,7 @@ it is also visible on CT. Model scores are never shown.
 Usage:
     .venv\\Scripts\\python.exe -m src.lesion_annotation build
     (open results/lesion_annotation/index.html, annotate, press Export, save the file as
-     data/annotations/sysu_lesion_slabs.json)
+     annotations/sysu_lesion_slabs.json)
 """
 
 import argparse
@@ -342,7 +342,7 @@ def main() -> None:
     b.add_argument("--manifest", default="D:/datasets/external/prepared/manifest_sysu.csv")
     b.add_argument("--output_dir", default="results/lesion_annotation")
     a = sub.add_parser("analyse", help="Analyse the exported annotations")
-    a.add_argument("--annotations", default="data/annotations/sysu_lesion_slabs.json")
+    a.add_argument("--annotations", default="annotations/sysu_lesion_slabs.json")
     a.add_argument("--predictions", default="results/external_15/slice_predictions.csv")
     a.add_argument("--probe_dir", default="results/robustness/probe_cam")
     a.add_argument("--output_dir", default="results/lesion_annotation/analysis")
