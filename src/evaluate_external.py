@@ -49,8 +49,8 @@ def aggregate_patients(slices: pd.DataFrame, k: int = 3, mid: tuple = MID_RANGE)
         row = {"top3": top.mean(), "max": p.max(), "mean": p.mean(), "n_slices": len(p)}
         if "slab" in g:
             span = g.slab.max() - g.slab.min()
-            rel = (g.slab - g.slab.min()) / span if span > 0 else np.full(len(g), 0.5)
-            sel = p[((rel >= mid[0]) & (rel <= mid[1])).to_numpy()]
+            rel = ((g.slab - g.slab.min()) / span).to_numpy() if span > 0 else np.full(len(g), 0.5)
+            sel = p[(rel >= mid[0]) & (rel <= mid[1])]
             row["mid"] = sel.mean() if len(sel) else p.mean()
         return pd.Series(row)
 
